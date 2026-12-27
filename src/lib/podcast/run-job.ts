@@ -1,17 +1,23 @@
 import { AiError, type Ai, type AiAnswer, type AiRequest, type Clip, type Media } from "@/lib/ai/types";
-import { buildNote, type NoteDraft } from "@/lib/podcast/note-doc";
+import { buildNote } from "@/lib/podcast/note-doc";
 import {
   combinePrompt,
   INSTRUCTIONS,
   listenPrompt,
   notesJsonSchema,
+  readingPrompt,
+  READING_INSTRUCTIONS,
   readNotes,
   shiftTimes,
   type Notes,
 } from "@/lib/podcast/notes";
+import type { Page } from "@/lib/podcast/page";
+import { parseTime } from "@/lib/podcast/time";
 import { copyAudio } from "@/lib/podcast/transfer";
 import {
+  isWritten,
   PodcastError,
+  type NoteResult,
   type Detail,
   type Episode,
   type JobStatus,
@@ -49,6 +55,10 @@ export type JobState = {
   copyTries?: number;
   file?: { name: string; uri?: string; mimeType?: string };
   seconds?: number | null;
+  /** The words of a study or article. */
+  text?: string;
+  /** Finished, and waiting for the app to add it to the note. */
+  result?: NoteResult;
   parts?: Part[];
   combined?: Work;
   model?: number;
@@ -83,7 +93,8 @@ export type JobDeps = {
   ai: Ai;
   /** Save progress. Throws LeaseLost when the job was deleted or taken over. */
   save: (patch: JobPatch) => Promise<void>;
-  saveNote: (draft: NoteDraft) => Promise<void>;
+  saveNote: (result: NoteResult) => Promise<void>;
+  readPage: (url: string) => Promise<Page>;
   findOnYoutube: (episode: Episode) => Promise<Episode | null>;
   /** When this run must stop, in milliseconds since 1970. */
   deadline: number;
@@ -140,6 +151,7 @@ export async function runJob(job: JobRow, deps: JobDeps): Promise<RunResult> {
     delete state.combined;
     delete state.copyTries;
     delete state.layer;
+    delete state.text;
   }
 
   async function nextRoute(problem: string) {
@@ -152,7 +164,11 @@ export async function runJob(job: JobRow, deps: JobDeps): Promise<RunResult> {
     state.problems = [...(state.problems ?? []), `${route().kind}: ${problem}`];
     resetMedia();
     state.route = (state.route ?? 0) + 1;
-    if (state.route >= episode.routes.length && !episode.routes.some((r) => r.kind === "youtube")) {
+    if (
+      !isWritten(episode.kind) &&
+      state.route >= episode.routes.length &&
+      !episode.routes.some((r) => r.kind === "youtube")
+    ) {
       const video = await deps.findOnYoutube(episode).catch(() => null);
       if (video) {
         episode = { ...episode, routes: [...episode.routes, ...video.routes] };
@@ -164,8 +180,19 @@ export async function runJob(job: JobRow, deps: JobDeps): Promise<RunResult> {
   }
 
   /** Get to the point where Gemini can hear the episode. */
-  async function prepare(): Promise<Media> {
+  async function prepare(): Promise<Media | undefined> {
     const current = route();
+    if (current.kind === "page" && state.text === undefined && !state.file) {
+      await keep("Reading it");
+      const page = await deps.readPage(current.url);
+      if (page.kind === "text") {
+        state.text = page.text;
+        await keep();
+      } else {
+        await copy(page.url);
+      }
+    }
+    if (current.kind === "page" && state.text !== undefined) return undefined;
     if (current.kind === "youtube") {
       return { kind: "youtube", videoId: current.videoId, layer: state.layer ?? "transcript" };
     }
@@ -268,31 +295,46 @@ export async function runJob(job: JobRow, deps: JobDeps): Promise<RunResult> {
   async function step(): Promise<boolean> {
     if (state.notBefore && state.notBefore > now()) await pause(state.notBefore - now());
     const media = await prepare();
-    if (state.seconds === undefined) {
+    const written = isWritten(episode.kind);
+    if (written) state.seconds = null;
+    if (state.seconds === undefined && media) {
       const measured = await ai.measure(media);
       // The file itself is the better guide: adverts make it longer than listed.
       state.seconds = (media.kind === "file" ? measured : null) ?? episode.seconds ?? measured;
       await keep();
     }
-    state.parts ??= planParts(state.seconds).map((clip) => ({ clip }));
+    state.parts ??= planParts(state.seconds ?? null).map((clip) => ({ clip }));
     const { parts } = state;
     const asked = { episode, focus: job.focus, detail: job.detail };
-    const base = { instructions: INSTRUCTIONS, schema: notesJsonSchema };
+    const base = {
+      instructions: written ? READING_INSTRUCTIONS : INSTRUCTIONS,
+      schema: notesJsonSchema,
+    };
 
     for (;;) {
       for (const part of parts) {
         if (part.notes || part.id) continue;
         const done = parts.filter((other) => other.notes).length;
-        await keep(parts.length > 1 ? `Listening (${done} of ${parts.length} parts done)` : "Listening");
+        await keep(
+          parts.length > 1
+            ? `Listening (${done} of ${parts.length} parts done)`
+            : written
+              ? "Writing the notes"
+              : "Listening"
+        );
         await start(
           part,
           {
             ...base,
-            prompt: listenPrompt(asked, part.clip, parts.length),
+            prompt: written
+              ? readingPrompt(asked, state.text ?? null)
+              : listenPrompt(asked, part.clip, parts.length),
             media,
             clip: part.clip ?? undefined,
           },
-          mediaTokens(media, part.clip, state.seconds ?? null)
+          written || !media
+            ? Math.ceil((state.text?.length ?? 60_000) / 3)
+            : mediaTokens(media, part.clip, state.seconds ?? null)
         );
       }
       for (const part of parts) {
@@ -313,7 +355,12 @@ export async function runJob(job: JobRow, deps: JobDeps): Promise<RunResult> {
 
     // Quiet parts are fine. Nothing at all means Gemini never got the episode.
     const heard = parts.map((part) => part.notes!).filter((notes) => notes.heard && notes.topics.length);
-    if (!heard.length) throw new RouteFailed("Gemini heard no speech");
+    if (written && parts.some((part) => part.notes!.complete === false)) {
+      throw new PodcastError(PARTIAL);
+    }
+    if (!heard.length) {
+      throw new RouteFailed(written ? "Gemini found no text" : "Gemini heard no speech");
+    }
 
     let notes = heard[0];
     if (heard.length > 1) {
@@ -331,15 +378,29 @@ export async function runJob(job: JobRow, deps: JobDeps): Promise<RunResult> {
     }
 
     const current = route();
-    await deps.saveNote(
-      buildNote({
+    const spans = parts.map((part) => {
+      const times = part.notes!.topics.flatMap((topic) => topic.bullets);
+      const inOrder = times
+        .map((bullet) => bullet.time)
+        .filter(Boolean)
+        .sort((a, b) => parseTime(a)! - parseTime(b)!);
+      return {
+        from: part.clip?.start ?? 0,
+        bullets: times.length,
+        first: inOrder[0] ?? "",
+        last: inOrder.at(-1) ?? "",
+      };
+    });
+    await deps.saveNote({
+      ...buildNote({
         episode,
         focus: job.focus,
         notes,
         videoId: current.kind === "youtube" ? current.videoId : null,
-        sourceId: newId(),
-      })
-    );
+        sourceId: job.id,
+      }),
+      heard: spans,
+    });
     return true;
   }
 
@@ -452,7 +513,11 @@ export async function runJob(job: JobRow, deps: JobDeps): Promise<RunResult> {
 const UPLOAD_GONE =
   "Google no longer has the uploaded file (it keeps files for 48 hours). Upload it again.";
 
+const PARTIAL =
+  "Only a preview or summary of this could be read, so no notes were written. Upload the full PDF instead.";
+
 function outOfRoutes(episode: Episode): string {
+  if (isWritten(episode.kind)) return "Couldn’t read this. Upload it as a PDF instead.";
   const upload = episode.routes.some((route) => route.kind === "upload");
   return upload
     ? "Gemini couldn’t hear anything in that file. Check that it plays, then upload it again as MP3 or M4A."

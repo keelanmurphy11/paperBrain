@@ -13,6 +13,7 @@ const TYPES: Record<string, string> = {
   opus: "audio/opus",
   wav: "audio/wav",
   flac: "audio/flac",
+  pdf: "application/pdf",
 };
 
 /** The audio type for Gemini, from what the server says or else the file name. */
@@ -21,6 +22,7 @@ export function audioType(declared: string | null, fileName: string): string | n
   if (type === "audio/x-m4a" || type === "audio/mp4") return "audio/m4a";
   if (type === "audio/mp3" || type === "audio/x-mp3") return "audio/mpeg";
   if (type === "audio/x-wav" || type === "audio/wave") return "audio/wav";
+  if (type === "application/pdf") return type;
   if (type.startsWith("audio/") || type.startsWith("video/")) return type;
   return TYPES[fileName.split(".").pop()?.toLowerCase() ?? ""] ?? null;
 }

@@ -6,7 +6,9 @@ import {
   type FindResult,
   type NeedsApple,
   type NewJob,
+  type NoteResult,
   type PodcastJob,
+  type SourceKind,
 } from "@/lib/podcast/types";
 import { createClient } from "@/lib/supabase/client";
 
@@ -26,10 +28,10 @@ export async function removeJob(id: string): Promise<void> {
 }
 
 /** Work out the episode, asking Apple from here when Apple refuses the server. */
-export async function findEpisode(query: string): Promise<FindResult> {
+export async function findEpisode(query: string, kind: SourceKind): Promise<FindResult> {
   const apple: AppleAnswers = {};
   for (let round = 0; round < 8; round++) {
-    const result = await post<FindResult | NeedsApple>("/api/podcast/find", { query, apple });
+    const result = await post<FindResult | NeedsApple>("/api/podcast/find", { query, kind, apple });
     if (!("askApple" in result)) return result;
     await Promise.all(
       result.askApple.map(async (url) => {
@@ -65,6 +67,15 @@ export async function startJob(job: NewJob): Promise<PodcastJob> {
   // a full hour rather than whatever is left of the current one.
   await createClient().auth.refreshSession().catch(() => undefined);
   return post<PodcastJob>("/api/podcast/jobs", job);
+}
+
+/** The result is in the note now. */
+export async function markAdded(id: string, heard: NoteResult["heard"]): Promise<void> {
+  const { error } = await createClient()
+    .from("podcast_jobs")
+    .update({ state: { heard } })
+    .eq("id", id);
+  if (error) throw error;
 }
 
 export const continueJob = (id: string) => post(`/api/podcast/jobs/${id}/run`);

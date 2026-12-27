@@ -1,26 +1,10 @@
 import type { Notes } from "@/lib/podcast/notes";
 import { parseTime } from "@/lib/podcast/time";
-import type { Episode } from "@/lib/podcast/types";
+import { isWritten, type Episode, type NoteResult, type SourceKind } from "@/lib/podcast/types";
 import { videoUrl } from "@/lib/podcast/youtube";
-import type { Json, TipTapDoc } from "@/types";
+import type { Json } from "@/types";
 
-export type NoteDraft = {
-  title: string;
-  content: TipTapDoc;
-  contentText: string;
-  source: {
-    id: string;
-    url: string;
-    title: string;
-    show_name: string | null;
-    episode_title: string;
-    guests: string[];
-    published_on: string | null;
-  };
-  tags: string[];
-};
-
-/** Lay the notes out as a Paperbrain note: the episode first, then the bullets. */
+/** Lay the notes out for a Paperbrain note: the source first, then the bullets. */
 export function buildNote(options: {
   episode: Episode;
   focus: string;
@@ -28,7 +12,7 @@ export function buildNote(options: {
   /** Set when the times match this YouTube video, so they can link into it. */
   videoId: string | null;
   sourceId: string;
-}): NoteDraft {
+}): Omit<NoteResult, "heard"> {
   const { episode, focus, notes, videoId, sourceId } = options;
   const sourceTitle = episode.show ? `${episode.show}: ${episode.title}` : episode.title;
   const content: Json[] = [
@@ -36,7 +20,7 @@ export function buildNote(options: {
   ];
   const lines: string[] = [];
 
-  const caveat = focusCaveat(focus, notes.focus_match);
+  const caveat = focusCaveat(focus, notes.focus_match, episode.kind ?? "podcast");
   if (caveat) {
     content.push(paragraph([{ type: "text", text: caveat, marks: [{ type: "italic" }] }]));
     lines.push(caveat);
@@ -66,12 +50,13 @@ export function buildNote(options: {
 
   return {
     title: episode.title,
-    content: { type: "doc", content },
+    blocks: content,
     contentText: lines.join("\n"),
     source: {
       id: sourceId,
       url: episode.url,
       title: sourceTitle,
+      source_type: SOURCE_TYPES[episode.kind ?? "podcast"],
       show_name: episode.show,
       episode_title: episode.title,
       guests: notes.people,
@@ -81,10 +66,18 @@ export function buildNote(options: {
   };
 }
 
-function focusCaveat(focus: string, match: Notes["focus_match"]): string | null {
+const SOURCE_TYPES = {
+  podcast: "podcast",
+  video: "video",
+  study: "article",
+  article: "article",
+} as const;
+
+function focusCaveat(focus: string, match: Notes["focus_match"], kind: SourceKind): string | null {
   if (!focus || match === "good") return null;
   const amount = match === "none" ? "doesn’t cover" : "says little about";
-  return `This episode ${amount} what you asked for (“${focus}”). These notes cover what it does discuss.`;
+  const what = isWritten(kind) ? kind : kind === "video" ? "video" : "episode";
+  return `This ${what} ${amount} what you asked for (“${focus}”). These notes cover what it does discuss.`;
 }
 
 function paragraph(content: Json[]): Json {

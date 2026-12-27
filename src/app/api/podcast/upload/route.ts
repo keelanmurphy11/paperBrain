@@ -17,9 +17,12 @@ export async function POST(request: Request) {
   const ai = createGemini();
   if (!ai) return problem(NO_KEY, 503);
   const body = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!body.success) return problem("Choose an audio file.", 400);
+  if (!body.success) return problem("Choose a file.", 400);
   const mimeType = audioType(body.data.type, body.data.name);
-  if (!mimeType) return problem("That isn’t an audio file. Use MP3 or M4A.", 400);
+  if (!mimeType) return problem("That file type can’t be used. Use MP3, M4A or PDF.", 400);
+  if (mimeType === "application/pdf" && body.data.size > 50 * 1024 ** 2) {
+    return problem("That PDF is over Gemini’s 50 MB limit.", 400);
+  }
   if (body.data.size > 2 * 1024 ** 3) return problem("That file is over Google’s 2 GB limit.", 400);
 
   const fileName = `files/pb-${crypto.randomUUID()}`;

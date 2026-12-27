@@ -28,7 +28,7 @@ cp .env.example .env.local
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Anon / public API key |
-| `GEMINI_API_KEY` | For podcasts | Free key from [Google AI Studio](https://aistudio.google.com/apikey). Server only: never prefix it with `NEXT_PUBLIC_` |
+| `GEMINI_API_KEY` | For summaries | Free key from [Google AI Studio](https://aistudio.google.com/apikey). Server only: never prefix it with `NEXT_PUBLIC_` |
 | `YOUTUBE_API_KEY` | No | YouTube Data API key. Lets podcasts be found on YouTube by name when Apple's directory doesn't have them |
 | `SUPABASE_ACCESS_TOKEN` | No | Personal access token for CLI (`supabase db push`) |
 
@@ -45,7 +45,7 @@ Migrations live in `supabase/migrations/`:
 7. `20260719200000_drop_note_template_type.sql` — drops `notes.template_type`
 8. `20261227165652_source_details.sql` — show, episode, guests, date and type on `sources`
 9. `20261227170602_note_list_fields.sql` — short preview and first image of a note, for the note list
-10. `20261227171151_podcast_jobs.sql` — podcast jobs, and the function that saves a finished podcast note
+10. `20261227171151_podcast_jobs.sql` — jobs for summarising sources
 11. `20261227171305_smart_search.sql` — `find_notes`, the search index and passage tables
 12. `20261227172657_search_possible.sql` — `find_notes` also offers notes that use another word for the subject
 
@@ -114,16 +114,13 @@ Both suites run on every pull request.
 
 Gemini, Apple Podcasts and Spotify are played by `e2e/fake-web.mjs`, which is loaded into the app's server only during browser tests. No test uses a real key.
 
-## Podcast notes
+## Summarise a source
 
-**Add podcast** turns an episode into a note:
+**Summarise a source**, inside any note, takes a podcast, YouTube video, study or article and adds the source and bullet notes to the end of that note:
 
-1. `src/lib/podcast/find.ts` works out which episode a link, name or number means. If there is any doubt, the app asks. Apple often refuses servers, so the browser asks Apple when that happens (`withAppleRelay`).
-2. A row in `podcast_jobs` records the request. `src/lib/podcast/run-job.ts` works through it in small saved steps, so it survives Vercel's 5 minute limit and the app being closed.
-3. Gemini hears the episode from the show's public feed, YouTube or an upload. Long episodes are done in 45 minute parts and combined. The next way in is tried when one fails.
-4. `save_podcast_note` saves the note, source and tags together.
-
-When the free daily allowance runs out, the job waits and carries on the next time the app is open after Google's reset. Only the owner of the oldest note can use it. Another AI can be added by implementing `Ai` in `src/lib/ai/types.ts`.
+1. Recordings: `src/lib/podcast/find.ts` works out which episode a link, name or number means. If there is any doubt, the app asks. Apple often refuses servers, so the browser asks Apple when that happens (`withAppleRelay`). Studies and articles: `page.ts` reads the whole page or PDF, and refuses paywalls, previews and abstracts.
+2. A row in `podcast_jobs` records the request. `src/lib/podcast/run-job.ts` works through it in small saved steps, so it survives Vercel's 5 minute limit and the app being closed. Only the source and the focus go to Gemini, never the rest of the note.
+3. The finished result waits in the job row until the app is open. `add-to-note.ts` then adds it through the same saver as typing, so nothing written in the meantime is lost.
 
 ## Keyboard shortcuts
 
