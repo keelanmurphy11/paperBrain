@@ -46,12 +46,24 @@ Migrations live in `supabase/migrations/`:
 8. `20261227165652_source_details.sql` — show, episode, guests, date and type on `sources`
 9. `20261227170602_note_list_fields.sql` — short preview and first image of a note, for the note list
 10. `20261227171151_podcast_jobs.sql` — podcast jobs, and the function that saves a finished podcast note
+11. `20261227171305_smart_search.sql` — `find_notes`, the search index and passage tables
+12. `20261227172657_search_possible.sql` — `find_notes` also offers notes that use another word for the subject
 
 On a database that already holds notes, run `supabase/backup/before_improvements.sql` once before migration 8. It copies every notes table into a separate schema and prints the live and copied counts, which must match.
 
-On the live project the backup and migrations 8 and 9 were applied on 2026-12-27. Migration 7 has not been applied there, so `notes.template_type` still exists. Check `npx supabase db push --dry-run` before pushing, because a push may drop that column.
+On the live project the backup and migrations 8 to 11 were applied on 2026-12-27. Migration 7 has not been applied there, so `notes.template_type` still exists. Check `npx supabase db push --dry-run` before pushing, because a push may drop that column.
 
 Rules for new migrations: only add things, apply them before merging code that needs them, and keep search indexes and job progress in their own tables, because any update to a `notes` row changes its "last edited" time.
+
+### Search function
+
+Search by meaning uses a Supabase Edge Function and the small model built into Supabase, so notes never leave the project. Deploy it once, and again after changing it:
+
+```bash
+npx supabase functions deploy search-meaning
+```
+
+Without it, search still matches words, names and typos.
 
 ### Option A — Supabase CLI (recommended)
 
@@ -96,6 +108,8 @@ Tests never touch the live database. `tests/support/database.ts` starts an in-me
 
 The browser tests build the app and run it against `e2e/backend.ts`, a local stand-in for Supabase. They need the [PostgREST](https://github.com/PostgREST/postgrest/releases) binary on `PATH` or in `POSTGREST_BIN`, and `npx playwright install chromium` once. Image upload is not covered.
 
+Search has its own set of sample notes and searches; see [tests/search/README.md](tests/search/README.md).
+
 Both suites run on every pull request.
 
 Gemini, Apple Podcasts and Spotify are played by `e2e/fake-web.mjs`, which is loaded into the app's server only during browser tests. No test uses a real key.
@@ -104,7 +118,7 @@ Gemini, Apple Podcasts and Spotify are played by `e2e/fake-web.mjs`, which is lo
 
 **Add podcast** turns an episode into a note:
 
-1. `src/lib/podcast/find.ts` works out which episode a link, name or number means. If there is any doubt, the app asks.
+1. `src/lib/podcast/find.ts` works out which episode a link, name or number means. If there is any doubt, the app asks. Apple often refuses servers, so the browser asks Apple when that happens (`withAppleRelay`).
 2. A row in `podcast_jobs` records the request. `src/lib/podcast/run-job.ts` works through it in small saved steps, so it survives Vercel's 5 minute limit and the app being closed.
 3. Gemini hears the episode from the show's public feed, YouTube or an upload. Long episodes are done in 45 minute parts and combined. The next way in is tried when one fails.
 4. `save_podcast_note` saves the note, source and tags together.

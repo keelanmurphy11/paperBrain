@@ -1,7 +1,8 @@
 /**
  * A throwaway stand-in for Supabase, so browser tests never touch real notes:
  * in-memory Postgres with the real migrations, the real PostgREST in front of
- * it, and just enough of the auth API to sign one test user in.
+ * it, and just enough of the auth API to sign one test user in. Search by
+ * meaning uses recorded readings of the few texts the tests need.
  *
  * Needs the PostgREST binary on PATH or in POSTGREST_BIN. Storage is not covered.
  */
@@ -15,6 +16,7 @@ import {
 } from "node:http";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { createDatabase, createUser } from "../tests/support/database.ts";
+import { savedMeaning } from "../tests/search/meanings.ts";
 import { BACKEND_PORT, TEST_USER } from "./config.ts";
 
 const DB_PORT = BACKEND_PORT + 1;
@@ -95,6 +97,32 @@ async function readJson(request: IncomingMessage) {
   return JSON.parse(Buffer.concat(chunks).toString() || "{}");
 }
 
+/** Stands in for supabase/functions/search-meaning. */
+async function readMeaning(request: IncomingMessage) {
+  const body = await readJson(request);
+  if (typeof body.query === "string") {
+    return { embedding: savedMeaning("query", body.query) };
+  }
+  const rpc = async (name: string, args: object) =>
+    fetch(`http://127.0.0.1:${REST_PORT}/rpc/${name}`, {
+      method: "POST",
+      headers: {
+        authorization: request.headers.authorization!,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(args),
+    });
+  const passages: { id: string; input: string }[] = await (
+    await rpc("passages_to_read", { batch_size: 50 })
+  ).json();
+  const readings = passages.flatMap(({ id, input }) => {
+    const embedding = savedMeaning("passage", input);
+    return embedding ? [{ id, embedding }] : [];
+  });
+  await rpc("save_passage_meanings", { readings });
+  return { read: readings.length, more: passages.length === 50 };
+}
+
 function forwardToRest(request: IncomingMessage, response: ServerResponse) {
   const headers = { ...request.headers };
   // The browser client sends the public key as a bearer token when signed out.
@@ -145,6 +173,14 @@ const server = createServer(async (request, response) => {
     return json(ready ? 200 : 503, { ready });
   }
   if (pathname.startsWith("/rest/v1/")) return forwardToRest(request, response);
+  if (pathname === "/functions/v1/search-meaning") {
+    if (!isSignedIn(request)) return json(401, { error: "Not signed in" });
+    const result = await readMeaning(request);
+    // Texts without a recorded reading behave like an outage.
+    return "embedding" in result && !result.embedding
+      ? json(500, { error: "Could not read meaning" })
+      : json(200, result);
+  }
   if (pathname === "/auth/v1/user") {
     return isSignedIn(request)
       ? json(200, user)
