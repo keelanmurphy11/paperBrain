@@ -138,7 +138,8 @@ export function RichTextEditor({
     : (EMPTY_DOC as JSONContent);
 
   const editor = useEditor({
-    immediatelyRender: false,
+    // Notes only render in the browser, so the text can be there from the start
+    immediatelyRender: true,
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2] },

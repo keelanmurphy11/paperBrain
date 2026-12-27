@@ -4,6 +4,7 @@ import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { Loader2 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { ImageLightbox } from "@/components/editor/ImageLightbox";
+import { knownImageSize, rememberImageSize } from "@/lib/image-sizes";
 import { cn } from "@/lib/utils";
 
 export function NoteImageView({ node, selected }: NodeViewProps) {
@@ -12,6 +13,7 @@ export function NoteImageView({ node, selected }: NodeViewProps) {
   const uploading = Boolean(node.attrs.uploading);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [broken, setBroken] = useState(false);
+  const size = knownImageSize(src);
 
   const openLightbox = useCallback(() => {
     if (uploading || !src || broken) return;
@@ -36,6 +38,18 @@ export function NoteImageView({ node, selected }: NodeViewProps) {
             alt={alt}
             className="note-image"
             draggable={false}
+            style={
+              size && {
+                width: size.width,
+                aspectRatio: `${size.width} / ${size.height}`,
+              }
+            }
+            onLoad={({ currentTarget: img }) =>
+              rememberImageSize(src, {
+                width: img.naturalWidth,
+                height: img.naturalHeight,
+              })
+            }
             onClick={openLightbox}
             onError={() => setBroken(true)}
           />
