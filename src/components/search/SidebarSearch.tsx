@@ -10,11 +10,11 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { SearchResultRow } from "@/components/search/SearchResultRow";
+import { SearchResultList } from "@/components/search/SearchResultList";
 import { SearchResultsSkeleton } from "@/components/ui/Skeletons";
 import { useAppNav } from "@/hooks/use-app-nav";
 import { useFolders } from "@/hooks/use-folders";
-import { useSearchNotes } from "@/hooks/use-search";
+import { useReadNewNotes, useSearchNotes } from "@/hooks/use-search";
 import { parseFolderIdFromPath } from "@/lib/navigation";
 import { registerSearchFocus } from "@/lib/search-focus";
 import type { SearchResult } from "@/lib/search-api";
@@ -41,7 +41,7 @@ export function SidebarSearch({ children, className }: SidebarSearchProps) {
   const [query, setQuery] = useState("");
   const [scopeFolderId, setScopeFolderId] = useState<FolderId | null>(null);
   const [scopeInitialized, setScopeInitialized] = useState(false);
-  const [highlight, setHighlight] = useState(0);
+  const [highlighted, setHighlight] = useState(0);
   const [shortcut, setShortcut] = useState("⌘K");
 
   const routeFolderId = parseFolderIdFromPath(pathname);
@@ -53,6 +53,9 @@ export function SidebarSearch({ children, className }: SidebarSearchProps) {
     debouncedQuery,
     isDebouncing,
   } = useSearchNotes(query, true, scopeFolderId);
+  const readNewNotes = useReadNewNotes();
+  // The list can get shorter when results by meaning arrive.
+  const highlight = Math.min(highlighted, Math.max(results.length - 1, 0));
 
   const hasQuery = query.trim().length > 0;
   const showResults = hasQuery && results.length > 0 && !isError;
@@ -118,7 +121,7 @@ export function SidebarSearch({ children, className }: SidebarSearchProps) {
 
   useEffect(() => {
     setHighlight(0);
-  }, [debouncedQuery, results, scopeFolderId]);
+  }, [debouncedQuery, scopeFolderId]);
 
   useEffect(() => {
     const el = listRef.current?.querySelector<HTMLElement>(
@@ -148,6 +151,8 @@ export function SidebarSearch({ children, className }: SidebarSearchProps) {
   }
 
   function handleFocus() {
+    // Notes written since the app was opened.
+    readNewNotes();
     if (!scopeInitialized) {
       applyScopeFromContext();
     }
@@ -174,13 +179,13 @@ export function SidebarSearch({ children, className }: SidebarSearchProps) {
 
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setHighlight((h) => (h + 1) % results.length);
+      setHighlight((highlight + 1) % results.length);
       return;
     }
 
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      setHighlight((h) => (h - 1 + results.length) % results.length);
+      setHighlight((highlight - 1 + results.length) % results.length);
       return;
     }
 
@@ -214,7 +219,7 @@ export function SidebarSearch({ children, className }: SidebarSearchProps) {
             aria-autocomplete="list"
             aria-controls="sidebar-search-results"
             className={cn(
-              "w-full min-h-9 rounded-md bg-hover/80 py-2 pl-8 pr-16 text-sm text-foreground outline-none transition-colors duration-fast ease-out",
+              "w-full min-h-9 rounded-md bg-hover/80 py-2 pl-8 pr-16 text-base text-foreground outline-none md:text-sm transition-colors duration-fast ease-out",
               "placeholder:text-muted-subtle",
               "hover:bg-hover focus:bg-hover focus:ring-2 focus:ring-accent/30"
             )}
@@ -295,26 +300,13 @@ export function SidebarSearch({ children, className }: SidebarSearchProps) {
               ) : null}
             </div>
           ) : (
-            <ul>
-              {results.map((result, index) => (
-                <li key={result.note_id}>
-                  {index > 0 ? (
-                    <div
-                      className="ml-3 border-t border-border-subtle"
-                      aria-hidden
-                    />
-                  ) : null}
-                  <SearchResultRow
-                    result={result}
-                    index={index}
-                    selected={index === highlight}
-                    showFolderLabel={!scopeFolderId}
-                    onSelect={() => handleSelect(result)}
-                    onHover={() => setHighlight(index)}
-                  />
-                </li>
-              ))}
-            </ul>
+            <SearchResultList
+              results={results}
+              highlight={highlight}
+              showFolderLabel={!scopeFolderId}
+              onSelect={handleSelect}
+              onHighlight={setHighlight}
+            />
           )}
         </div>
       ) : (
@@ -350,10 +342,13 @@ export function MobileSearchOverlay({
   const [scopeFolderId, setScopeFolderId] = useState<FolderId | null>(
     initialScopeFolderId
   );
-  const [highlight, setHighlight] = useState(0);
+  const [highlighted, setHighlight] = useState(0);
 
   const { data: results = [], isFetching, isError, debouncedQuery, isDebouncing } =
     useSearchNotes(query, open, scopeFolderId);
+  const readNewNotes = useReadNewNotes();
+  // The list can get shorter when results by meaning arrive.
+  const highlight = Math.min(highlighted, Math.max(results.length - 1, 0));
 
   const hasQuery = query.trim().length > 0;
   const showResults = hasQuery && results.length > 0 && !isError;
@@ -369,16 +364,17 @@ export function MobileSearchOverlay({
 
   useEffect(() => {
     if (!open) return;
+    readNewNotes();
     setQuery("");
     setScopeFolderId(initialScopeFolderId);
     setHighlight(0);
     const id = window.setTimeout(() => inputRef.current?.focus(), 50);
     return () => window.clearTimeout(id);
-  }, [open, initialScopeFolderId]);
+  }, [open, initialScopeFolderId, readNewNotes]);
 
   useEffect(() => {
     setHighlight(0);
-  }, [debouncedQuery, results, scopeFolderId]);
+  }, [debouncedQuery, scopeFolderId]);
 
   useEffect(() => {
     if (!open) return;
@@ -420,12 +416,12 @@ export function MobileSearchOverlay({
 
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setHighlight((h) => (h + 1) % results.length);
+      setHighlight((highlight + 1) % results.length);
       return;
     }
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      setHighlight((h) => (h - 1 + results.length) % results.length);
+      setHighlight((highlight - 1 + results.length) % results.length);
       return;
     }
     if (event.key === "Enter") {
@@ -453,7 +449,7 @@ export function MobileSearchOverlay({
             placeholder="Search"
             autoComplete="off"
             spellCheck={false}
-            className="w-full min-h-10 rounded-lg bg-hover py-2 pl-8 pr-3 text-sm text-foreground outline-none placeholder:text-muted-subtle focus:ring-2 focus:ring-accent/30"
+            className="w-full min-h-10 rounded-lg bg-hover py-2 pl-8 pr-3 text-base text-foreground outline-none placeholder:text-muted-subtle focus:ring-2 focus:ring-accent/30"
           />
         </div>
         <button
@@ -495,7 +491,7 @@ export function MobileSearchOverlay({
         {!hasQuery ? (
           <div className="px-4 py-12 text-center">
             <p className="text-sm text-muted-subtle">
-              Search notes, tags, and sources
+              Search by topic, person, podcast or tag
             </p>
           </div>
         ) : isSearching ? (
@@ -511,26 +507,13 @@ export function MobileSearchOverlay({
             </p>
           </div>
         ) : (
-          <ul>
-            {results.map((result, index) => (
-              <li key={result.note_id}>
-                {index > 0 ? (
-                  <div
-                    className="ml-3 border-t border-border-subtle"
-                    aria-hidden
-                  />
-                ) : null}
-                <SearchResultRow
-                  result={result}
-                  index={index}
-                  selected={index === highlight}
-                  showFolderLabel={!scopeFolderId}
-                  onSelect={() => handleSelect(result)}
-                  onHover={() => setHighlight(index)}
-                />
-              </li>
-            ))}
-          </ul>
+          <SearchResultList
+              results={results}
+              highlight={highlight}
+              showFolderLabel={!scopeFolderId}
+              onSelect={handleSelect}
+              onHighlight={setHighlight}
+            />
         )}
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
+import { fuzzystrmatch } from "@electric-sql/pglite/contrib/fuzzystrmatch";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 import { vector } from "@electric-sql/pglite-pgvector";
@@ -70,7 +71,7 @@ export function readBackupScript(): string {
 export async function createDatabase(
   options: { before?: string } = {}
 ): Promise<PGlite> {
-  const db = new PGlite({ extensions: { pg_trgm, unaccent, vector } });
+  const db = new PGlite({ extensions: { fuzzystrmatch, pg_trgm, unaccent, vector } });
   await db.exec(SUPABASE_BASE);
   for (const file of migrationFiles()) {
     if (options.before && file >= options.before) break;
@@ -109,7 +110,16 @@ export type NoteFixture = {
   title: string;
   text?: string;
   tags?: string[];
-  sources?: { url: string; title?: string }[];
+  /** Created when missing. Defaults to the Inbox. */
+  folder?: string;
+  sources?: {
+    url: string;
+    title?: string;
+    show?: string;
+    episode?: string;
+    guests?: string[];
+    type?: string;
+  }[];
 };
 
 /** Add a note with its tags and sources, signed in as the owner. */
@@ -119,11 +129,18 @@ export async function addNote(
   note: NoteFixture
 ): Promise<string> {
   return asUser(db, userId, async (tx) => {
+    if (note.folder) {
+      await tx.query(
+        `insert into folders (name, user_id) select $1, $2
+         where not exists (select 1 from folders where name = $1)`,
+        [note.folder, userId]
+      );
+    }
     const { rows } = await tx.query<{ id: string }>(
       `insert into notes (title, content_text, user_id, folder_id)
-       values ($1, $2, $3, (select id from folders where is_inbox))
+       values ($1, $2, $3, (select id from folders where name = $4 or ($4 is null and is_inbox)))
        returning id`,
-      [note.title, note.text ?? "", userId]
+      [note.title, note.text ?? "", userId, note.folder ?? null]
     );
     const noteId = rows[0].id;
     for (const source of note.sources ?? []) {
@@ -131,6 +148,20 @@ export async function addNote(
         "insert into sources (note_id, url, title) values ($1, $2, $3)",
         [noteId, source.url, source.title ?? null]
       );
+      if (source.show || source.episode || source.guests || source.type) {
+        await tx.query(
+          `update sources set show_name = $3, episode_title = $4, guests = $5, source_type = $6
+           where note_id = $1 and url = $2`,
+          [
+            noteId,
+            source.url,
+            source.show ?? null,
+            source.episode ?? null,
+            source.guests ?? [],
+            source.type ?? null,
+          ]
+        );
+      }
     }
     for (const name of note.tags ?? []) {
       const tag = await tx.query<{ id: string }>(
