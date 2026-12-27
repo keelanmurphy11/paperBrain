@@ -4,37 +4,25 @@ import { LoaderCircle, X } from "lucide-react";
 import { useState } from "react";
 import { episodeFacts } from "@/components/podcast/PodcastForm";
 import { isActive } from "@/components/podcast/use-podcast-jobs";
-import { useAppNav } from "@/hooks/use-app-nav";
 import { removeJob, retryJob } from "@/lib/podcast/client";
 import type { PodcastJob } from "@/lib/podcast/types";
 import { toast } from "@/store/toast";
 
 type PodcastJobListProps = {
   jobs: PodcastJob[];
-  failed: boolean;
   onChanged: () => void;
 };
 
-export function PodcastJobList({ jobs, failed, onChanged }: PodcastJobListProps) {
-  if (failed) {
-    return (
-      <p role="alert" className="text-sm text-danger">
-        Couldn’t load your podcasts. Check your connection and reopen this page.
-      </p>
-    );
-  }
+export function PodcastJobList({ jobs, onChanged }: PodcastJobListProps) {
   if (!jobs.length) return null;
   return (
-    <section aria-labelledby="podcast-jobs">
-      <h2 id="podcast-jobs" className="text-sm font-medium text-foreground">
-        Your podcasts
-      </h2>
+    <section aria-label="Summaries in progress">
       {jobs.some(isActive) ? (
-        <p className="mt-1 text-[13px] text-muted">
-          You can close Paperbrain. The note appears in your folder when it’s ready.
+        <p className="text-[13px] text-muted">
+          You can close Paperbrain. The notes are added here when they’re ready.
         </p>
       ) : null}
-      <ul className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
+      <ul className="mt-1 divide-y divide-border-subtle border-y border-border-subtle">
         {jobs.map((job) => (
           <JobRow key={job.id} job={job} onChanged={onChanged} />
         ))}
@@ -44,7 +32,6 @@ export function PodcastJobList({ jobs, failed, onChanged }: PodcastJobListProps)
 }
 
 function JobRow({ job, onChanged }: { job: PodcastJob; onChanged: () => void }) {
-  const { openNote } = useAppNav();
   const [busy, setBusy] = useState(false);
 
   async function run(action: () => Promise<unknown>) {
@@ -65,11 +52,6 @@ function JobRow({ job, onChanged }: { job: PodcastJob; onChanged: () => void }) 
         <p className="text-sm text-foreground">{job.episode.title}</p>
         <p className="mt-0.5 truncate text-[13px] text-muted">{episodeFacts(job.episode)}</p>
         <JobStatusLine job={job} />
-        {job.status === "done" && job.note_id ? (
-          <button type="button" onClick={() => openNote(job.note_id!)} className={ACTION}>
-            Open note
-          </button>
-        ) : null}
         {job.status === "failed" ? (
           <button
             type="button"
@@ -84,7 +66,7 @@ function JobRow({ job, onChanged }: { job: PodcastJob; onChanged: () => void }) 
       <button
         type="button"
         disabled={busy}
-        aria-label={`${isActive(job) ? "Stop" : "Remove from list"}: ${job.episode.title}`}
+        aria-label={`${isActive(job) ? "Stop" : "Remove"}: ${job.episode.title}`}
         onClick={() => void run(() => removeJob(job.id))}
         className="flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-subtle hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30 disabled:opacity-60"
       >
@@ -105,9 +87,6 @@ function JobStatusLine({ job }: { job: PodcastJob }) {
       </p>
     );
   }
-  if (job.status === "done") {
-    return job.note_id ? null : <p className="mt-1.5 text-sm text-muted">The note was deleted.</p>;
-  }
   if (job.status === "waiting" && job.resume_at) {
     const time = new Date(job.resume_at).toLocaleString(undefined, {
       weekday: "long",
@@ -127,7 +106,7 @@ function JobStatusLine({ job }: { job: PodcastJob }) {
         strokeWidth={2}
         aria-hidden
       />
-      {job.progress || "Starting"}…
+      {job.status === "done" ? "Adding to this note" : job.progress || "Starting"}…
     </p>
   );
 }

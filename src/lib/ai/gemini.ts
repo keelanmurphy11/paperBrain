@@ -17,7 +17,10 @@ const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
 const UPLOAD_URL = "https://generativelanguage.googleapis.com/upload/v1beta/files";
 const AUDIO_TOKENS_PER_SECOND = 32;
 
-type Content = Interactions.AudioContent | Interactions.VideoContent;
+type Content =
+  | Interactions.AudioContent
+  | Interactions.VideoContent
+  | Interactions.DocumentContent;
 
 /** Null when GEMINI_API_KEY is not set. */
 export function createGemini(): Ai | null {
@@ -174,6 +177,9 @@ function mediaContent(media: Media, clip?: Clip): Content {
       uri: youtubeUrl(media.videoId),
       processing: { type: "static", content_layers: [media.layer], ...offsets },
     };
+  }
+  if (media.mimeType === "application/pdf") {
+    return { type: "document", uri: media.uri, mime_type: media.mimeType };
   }
   if (media.mimeType.startsWith("video/")) {
     return {

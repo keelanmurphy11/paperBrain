@@ -12,10 +12,14 @@ export async function POST(request: Request) {
   const body = newJobSchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return problem("Something in the form isn’t right. Check it and try again.", 400);
 
-  const { episode, focus, detail, folderId } = body.data;
+  const { episode, focus, detail, noteId } = body.data;
+  // The database accepts any note's id here, so check it can be seen.
+  const note = await owner.supabase.from("notes").select("id").eq("id", noteId).maybeSingle();
+  if (note.error) return problemFrom(note.error, "Couldn’t save the request. Try again.");
+  if (!note.data) return problem("That note isn’t saved yet. Wait a moment and try again.", 404);
   const { data, error } = await owner.supabase
     .from("podcast_jobs")
-    .insert({ episode, focus, detail, folder_id: folderId, progress: "Starting" })
+    .insert({ episode, focus, detail, note_id: noteId, progress: "Starting" })
     .select(JOB_COLUMNS)
     .single();
   if (error) return problemFrom(error, "Couldn’t save the request. Try again.");

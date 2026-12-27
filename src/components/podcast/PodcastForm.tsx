@@ -1,11 +1,18 @@
 "use client";
 
 import { FileAudio, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { getChildFolders, useFolders } from "@/hooks/use-folders";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { findEpisode, readAudioLength, startJob, uploadAudio } from "@/lib/podcast/client";
 import { formatTime } from "@/lib/podcast/time";
-import { DETAILS, type Detail, type Episode, type PodcastJob } from "@/lib/podcast/types";
+import {
+  DETAILS,
+  isWritten,
+  SOURCE_KINDS,
+  type Detail,
+  type Episode,
+  type PodcastJob,
+  type SourceKind,
+} from "@/lib/podcast/types";
 import { cn } from "@/lib/utils";
 
 const DETAIL_LABELS: Record<Detail, string> = {
@@ -13,6 +20,40 @@ const DETAIL_LABELS: Record<Detail, string> = {
   medium: "Medium",
   detailed: "Detailed",
 };
+const KINDS: Record<
+  SourceKind,
+  { label: string; field: string; placeholder: string; help: string; accept: string | null }
+> = {
+  podcast: {
+    label: "Podcast",
+    field: "Podcast episode",
+    placeholder: "Link, or show and episode",
+    help: "Spotify, Apple Podcasts or YouTube link, or something like “Huberman Lab 123”.",
+    accept: "audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac",
+  },
+  video: {
+    label: "YouTube",
+    field: "YouTube video",
+    placeholder: "Video link",
+    help: "Paste the link to the video.",
+    accept: null,
+  },
+  study: {
+    label: "Study",
+    field: "Scientific study",
+    placeholder: "Link to the full study",
+    help: "A link to the full text. If it’s behind a paywall, upload the PDF.",
+    accept: "application/pdf,.pdf",
+  },
+  article: {
+    label: "Article",
+    field: "Article",
+    placeholder: "Article link",
+    help: "Paste the link, or upload a PDF of it.",
+    accept: "application/pdf,.pdf",
+  },
+};
+
 const REMEMBERED = "paperbrain-podcast-choices";
 
 // 16px text stops iPhones zooming in when a field is tapped.
@@ -21,45 +62,27 @@ const FIELD =
 const LABEL = "mb-1.5 block text-sm font-medium text-foreground";
 
 type PodcastFormProps = {
-  disabled: boolean;
+  noteId: string;
   onStarted: (job: PodcastJob) => void;
 };
 
-export function PodcastForm({ disabled, onStarted }: PodcastFormProps) {
-  const { data: folders = [] } = useFolders();
+export function PodcastForm({ noteId, onStarted }: PodcastFormProps) {
+  const [kind, setKind] = useState<SourceKind>("podcast");
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [query, setQuery] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [focus, setFocus] = useState("");
   const [detail, setDetail] = useState<Detail>("medium");
-  const [folderId, setFolderId] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [choices, setChoices] = useState<{ episodes: Episode[]; message?: string } | null>(null);
-
-  const folderOptions = useMemo(() => {
-    const roots = folders.filter((folder) => !folder.parent_id);
-    roots.sort((a, b) => Number(b.is_inbox) - Number(a.is_inbox));
-    return roots.flatMap((root) => [
-      { id: root.id, label: root.name },
-      ...getChildFolders(folders, root.id).map((child) => ({
-        id: child.id,
-        label: `${root.name} / ${child.name}`,
-      })),
-    ]);
-  }, [folders]);
-  // A remembered folder may have been deleted since.
-  const chosenFolder = folderOptions.some(({ id }) => id === folderId)
-    ? folderId
-    : (folderOptions[0]?.id ?? "");
 
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(REMEMBERED) ?? "{}") as Record<string, unknown>;
       const savedDetail = DETAILS.find((option) => option === saved.detail);
       if (savedDetail) setDetail(savedDetail);
-      if (typeof saved.folderId === "string") setFolderId(saved.folderId);
     } catch {
       // Nothing remembered, or storage is off.
     }
@@ -74,7 +97,7 @@ export function PodcastForm({ disabled, onStarted }: PodcastFormProps) {
   async function start(episode: Episode) {
     let ready = episode;
     if (file) {
-      const seconds = await readAudioLength(file);
+      const seconds = isWritten(kind) ? null : await readAudioLength(file);
       const release = await keepScreenOn();
       try {
         setBusy("Uploading 0%");
@@ -95,10 +118,10 @@ export function PodcastForm({ disabled, onStarted }: PodcastFormProps) {
       episode: ready,
       focus: focus.trim(),
       detail,
-      folderId: chosenFolder || null,
+      noteId,
     });
     try {
-      localStorage.setItem(REMEMBERED, JSON.stringify({ detail, folderId: chosenFolder }));
+      localStorage.setItem(REMEMBERED, JSON.stringify({ detail }));
     } catch {
       // Only a convenience.
     }
@@ -125,27 +148,51 @@ export function PodcastForm({ disabled, onStarted }: PodcastFormProps) {
     if (busy) return;
     const asked = query.trim();
     if (!asked && !file) {
-      setError("Add a link, a show and episode, or an audio file.");
+      setError(isWritten(kind) ? "Add a link or a PDF." : "Add a link or a file.");
       return;
     }
     void attempt(async () => {
-      if (!asked && file) return start(fileEpisode(file));
-      setBusy("Finding the episode");
-      const found = await findEpisode(asked);
+      if (file && (!asked || isWritten(kind))) return start(fileEpisode(file, kind));
+      setBusy(isWritten(kind) ? "Checking it can be read" : "Finding it");
+      const found = await findEpisode(asked, kind);
       if (found.certain) return start(found.episodes[0]);
       // The file is what counts, so an episode no directory knows is fine.
       if (file && !found.episodes.length) {
-        return start({ ...fileEpisode(file), ...(/^https?:/i.test(asked) ? {} : { title: asked }) });
+        return start({ ...fileEpisode(file, kind), ...(/^https?:/i.test(asked) ? {} : { title: asked }) });
       }
       setChoices(found);
     });
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form
+      onSubmit={handleSubmit}
+      className="mt-2 space-y-4 rounded-lg border border-border-subtle bg-background/70 p-3"
+    >
+      <fieldset disabled={busy !== null}>
+        <legend className="sr-only">What kind of source?</legend>
+        <div className="grid grid-cols-4 gap-1 rounded-lg bg-background p-1">
+          {SOURCE_KINDS.map((option) => (
+            <Choice
+              key={option}
+              name="kind"
+              value={option}
+              label={KINDS[option].label}
+              checked={kind === option}
+              onChange={() =>
+                changeSource(() => {
+                  setKind(option);
+                  setFile(null);
+                })
+              }
+            />
+          ))}
+        </div>
+      </fieldset>
+
       <div>
         <label htmlFor="podcast-query" className={LABEL}>
-          {file ? "Which episode is it? (optional)" : "Podcast episode"}
+          {file ? (isWritten(kind) ? "Link (not needed)" : "Which episode is it? (optional)") : KINDS[kind].field}
         </label>
         <input
           id="podcast-query"
@@ -156,21 +203,21 @@ export function PodcastForm({ disabled, onStarted }: PodcastFormProps) {
           enterKeyHint="go"
           value={query}
           onChange={(event) => changeSource(() => setQuery(event.target.value))}
-          disabled={disabled || busy !== null}
-          placeholder="Link, or show and episode"
+          disabled={busy !== null}
+          placeholder={KINDS[kind].placeholder}
           aria-describedby="podcast-query-help"
           className={FIELD}
         />
         <p id="podcast-query-help" className="mt-1.5 text-[13px] text-muted">
-          Spotify, Apple Podcasts or YouTube link, or something like “Huberman Lab 123”.
+          {KINDS[kind].help}
         </p>
 
         <input
           ref={fileInput}
           type="file"
-          accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac"
+          accept={KINDS[kind].accept ?? undefined}
           className="hidden"
-          aria-label="Audio file"
+          aria-label="File"
           onChange={(event) => {
             const picked = event.target.files?.[0] ?? null;
             event.target.value = "";
@@ -191,17 +238,17 @@ export function PodcastForm({ disabled, onStarted }: PodcastFormProps) {
               <X className="size-4" strokeWidth={1.75} aria-hidden />
             </button>
           </div>
-        ) : (
+        ) : KINDS[kind].accept ? (
           <button
             type="button"
-            disabled={disabled || busy !== null}
+            disabled={busy !== null}
             onClick={() => fileInput.current?.click()}
             className="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm text-accent hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30 disabled:opacity-60"
           >
             <FileAudio className="size-4" strokeWidth={1.75} aria-hidden />
-            Upload an audio file instead
+            {isWritten(kind) ? "Upload a PDF instead" : "Upload an audio file instead"}
           </button>
-        )}
+        ) : null}
       </div>
 
       <div>
@@ -214,58 +261,27 @@ export function PodcastForm({ disabled, onStarted }: PodcastFormProps) {
           maxLength={1000}
           value={focus}
           onChange={(event) => setFocus(event.target.value)}
-          disabled={disabled || busy !== null}
+          disabled={busy !== null}
           placeholder="Building muscle: sets, reps and protein. Leave empty for the main ideas."
           className={cn(FIELD, "resize-none")}
         />
       </div>
 
-      <fieldset disabled={disabled || busy !== null}>
+      <fieldset disabled={busy !== null}>
         <legend className={LABEL}>How detailed?</legend>
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-background p-1">
           {DETAILS.map((option) => (
-            <label
+            <Choice
               key={option}
-              className={cn(
-                "flex min-h-11 cursor-pointer items-center justify-center rounded-md text-sm transition-colors duration-fast ease-out",
-                "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/40",
-                detail === option
-                  ? "bg-surface font-medium text-foreground shadow-sm"
-                  : "text-muted hover:text-foreground"
-              )}
-            >
-              <input
-                type="radio"
-                name="detail"
-                value={option}
-                checked={detail === option}
-                onChange={() => setDetail(option)}
-                className="sr-only"
-              />
-              {DETAIL_LABELS[option]}
-            </label>
+              name="detail"
+              value={option}
+              label={DETAIL_LABELS[option]}
+              checked={detail === option}
+              onChange={() => setDetail(option)}
+            />
           ))}
         </div>
       </fieldset>
-
-      <div>
-        <label htmlFor="podcast-folder" className={LABEL}>
-          Save to
-        </label>
-        <select
-          id="podcast-folder"
-          value={chosenFolder}
-          onChange={(event) => setFolderId(event.target.value)}
-          disabled={disabled || busy !== null}
-          className={cn(FIELD, "min-h-11")}
-        >
-          {folderOptions.map(({ id, label }) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div>
 
       {error ? (
         <p role="alert" className="text-sm text-danger">
@@ -284,7 +300,7 @@ export function PodcastForm({ disabled, onStarted }: PodcastFormProps) {
       <div>
         <button
           type="submit"
-          disabled={disabled || busy !== null}
+          disabled={busy !== null}
           className="flex min-h-12 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-medium text-white transition-colors duration-fast ease-out hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 disabled:opacity-60 md:w-auto md:min-w-44"
         >
           <span aria-live="polite">{busy ? `${busy}…` : "Make notes"}</span>
@@ -296,6 +312,40 @@ export function PodcastForm({ disabled, onStarted }: PodcastFormProps) {
         ) : null}
       </div>
     </form>
+  );
+}
+
+function Choice({
+  name,
+  value,
+  label,
+  checked,
+  onChange,
+}: {
+  name: string;
+  value: string;
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex min-h-11 cursor-pointer items-center justify-center rounded-md text-sm transition-colors duration-fast ease-out",
+        "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/40",
+        checked ? "bg-surface font-medium text-foreground shadow-sm" : "text-muted hover:text-foreground"
+      )}
+    >
+      <input
+        type="radio"
+        name={name}
+        value={value}
+        checked={checked}
+        onChange={onChange}
+        className="sr-only"
+      />
+      {label}
+    </label>
   );
 }
 
@@ -358,13 +408,17 @@ export function episodeFacts(episode: Episode): string {
 }
 
 /** For a file with no episode named: its own name, and a link that searches for it. */
-function fileEpisode(file: File): Episode {
+function fileEpisode(file: File, kind: SourceKind): Episode {
   const title =
     file.name.replace(/\.\w+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 500) || "Uploaded audio";
+  const search = isWritten(kind)
+    ? "https://scholar.google.com/scholar?q="
+    : "https://podcasts.apple.com/search?term=";
   return {
+    kind,
     title,
     show: null,
-    url: `https://podcasts.apple.com/search?term=${encodeURIComponent(title)}`,
+    url: `${search}${encodeURIComponent(title)}`,
     publishedOn: null,
     seconds: null,
     description: null,

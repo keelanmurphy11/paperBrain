@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { AddSourceForm } from "@/components/editor/AddSourceForm";
+import { SummariseSource } from "@/components/podcast/SummariseSource";
 import { BacklinksSection } from "@/components/editor/BacklinksSection";
 import { DeleteNoteDialog } from "@/components/editor/DeleteNoteDialog";
 import { InsertImageButton } from "@/components/editor/InsertImageButton";
@@ -21,6 +22,8 @@ import { useFolders } from "@/hooks/use-folders";
 import { useDeleteNote, useSaveState } from "@/hooks/use-notes";
 import { useNoteSources } from "@/hooks/use-sources";
 import { collectNoteLinkIdsFromContent } from "@/components/editor/extensions/note-link";
+import { hasResult, registerOpenNote, withResult } from "@/lib/podcast/add-to-note";
+import type { NoteResult } from "@/lib/podcast/types";
 import { exportSingleNote } from "@/lib/export-notes";
 import { folderPath, HOME_PATH } from "@/lib/navigation";
 import type { SaveState } from "@/lib/note-saver";
@@ -197,6 +200,35 @@ function NoteEditorInner({
     setTitle(note.title);
   }, [note, editorReady]);
 
+  // Finished summaries are added here while the note is open
+  const addResultRef = useRef<(result: NoteResult) => boolean>(() => false);
+  addResultRef.current = (result) => {
+    const editor = editorRef.current;
+    if (!editor || !editable) return false;
+    const current = editor.getJSON() as TipTapDoc;
+    if (!hasResult(current, result)) {
+      // An image still uploading would lose its place
+      if (!sameJson(current, withoutPendingUploads(current))) return false;
+      const end = editor.state.doc.content.size;
+      const next = withResult(current, result);
+      const keptBefore = (next.content as unknown[]).length > result.blocks.length + 1;
+      editor
+        .chain()
+        .insertContentAt(keptBefore ? end : { from: 0, to: end }, [
+          ...(result.blocks as JSONContent[]),
+          { type: "paragraph" },
+        ])
+        .run();
+      if (!title.trim()) handleTitleInput(result.title);
+      recordEdit({ sources: [{ ...result.source, note_id: note.id }] });
+    }
+    return true;
+  };
+  useEffect(
+    () => registerOpenNote(note.id, (result) => addResultRef.current(result)),
+    [note.id]
+  );
+
   // Leaving the note: save without the usual pause
   useEffect(() => {
     const id = note.id;
@@ -351,6 +383,7 @@ function NoteEditorInner({
           <NoteTags noteId={note.id} />
 
           <div className="mt-2 flex flex-wrap items-center gap-1">
+            <SummariseSource noteId={note.id} />
             <AddSourceForm
               noteId={note.id}
               open={addSourceOpen}
