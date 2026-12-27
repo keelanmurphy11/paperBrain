@@ -15,25 +15,33 @@ import { NoteFolderBreadcrumb } from "@/components/editor/NoteFolderBreadcrumb";
 import { NoteTags } from "@/components/editor/NoteTags";
 import { RichTextEditor } from "@/components/editor/RichTextEditor";
 import { MobileBackHeader } from "@/components/layout/MobileBackHeader";
+import { useAppNav } from "@/hooks/use-app-nav";
 import { useFolders } from "@/hooks/use-folders";
-import { useDeleteNote, useUpdateNote } from "@/hooks/use-notes";
-import { useSyncOutgoingLinks } from "@/hooks/use-links";
+import { useDeleteNote, useSaveState } from "@/hooks/use-notes";
 import { useNoteSources } from "@/hooks/use-sources";
 import { collectNoteLinkIdsFromContent } from "@/components/editor/extensions/note-link";
 import { exportSingleNote } from "@/lib/export-notes";
 import { folderPath, HOME_PATH } from "@/lib/navigation";
-import { EMPTY_DOC, isTipTapDoc } from "@/lib/notes";
+import type { SaveState } from "@/lib/note-saver";
+import { getNoteSaver } from "@/lib/note-sync";
+import {
+  EMPTY_DOC,
+  isTipTapDoc,
+  sameJson,
+  withoutPendingUploads,
+} from "@/lib/notes";
+import type { KnownSource } from "@/lib/sources-api";
 import { toast } from "@/store/toast";
 import { useUiStore } from "@/store/ui";
 import type { Note, Source, TipTapDoc } from "@/types";
 import { cn } from "@/lib/utils";
-import type { Editor } from "@tiptap/react";
+import type { Editor, JSONContent } from "@tiptap/react";
 import { useRouter } from "next/navigation";
-
-type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 type NoteEditorProps = {
   note: Note | null;
+  /** False while checking for a newer version of the note. */
+  editable?: boolean;
   onBack?: () => void;
   showBack?: boolean;
   className?: string;
@@ -42,6 +50,7 @@ type NoteEditorProps = {
 
 export function NoteEditor({
   note,
+  editable = true,
   onBack,
   showBack = false,
   className,
@@ -68,6 +77,7 @@ export function NoteEditor({
     <NoteEditorInner
       key={note.id}
       note={note}
+      editable={editable}
       onBack={onBack}
       showBack={showBack}
       className={className}
@@ -77,11 +87,13 @@ export function NoteEditor({
 
 function NoteEditorInner({
   note,
+  editable,
   onBack,
   showBack = false,
   className,
 }: {
   note: Note;
+  editable: boolean;
   onBack?: () => void;
   showBack?: boolean;
   className?: string;
@@ -89,62 +101,106 @@ function NoteEditorInner({
   const focusTitleOnOpen = useUiStore((s) => s.focusTitleOnOpen);
   const consumeFocusTitle = useUiStore((s) => s.consumeFocusTitle);
   const router = useRouter();
+  const { openNote } = useAppNav();
 
-  const { mutateAsync: updateNoteAsync } = useUpdateNote();
-  const { mutateAsync: syncLinksAsync } = useSyncOutgoingLinks();
   const deleteNote = useDeleteNote();
   const { data: folders = [] } = useFolders();
-  const { data: sources = [], isSuccess: sourcesLoaded } = useNoteSources(
-    note.id
-  );
+  const { data: sources = [], isFetchedAfterMount: sourcesLoaded } =
+    useNoteSources(note.id);
+  const saveState = useSaveState(note.id);
 
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const editorRef = useRef<Editor | null>(null);
   const uploadImagesRef = useRef<((files: File[]) => Promise<void>) | null>(
     null
   );
-  const [title, setTitle] = useState(note.title);
-  const [content, setContent] = useState<TipTapDoc>(
-    isTipTapDoc(note.content) ? note.content : EMPTY_DOC
-  );
-  const [contentText, setContentText] = useState(note.content_text);
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  // Edits that never reached the database come before the saved version
+  const [initial] = useState(() => {
+    const draft = getNoteSaver().pending(note.id);
+    return {
+      title: draft?.title ?? note.title,
+      content:
+        draft?.content ?? (isTipTapDoc(note.content) ? note.content : EMPTY_DOC),
+      contentText: draft?.contentText ?? note.content_text,
+    };
+  });
+  const [title, setTitle] = useState(initial.title);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [addSourceOpen, setAddSourceOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [editorReady, setEditorReady] = useState(false);
 
-  const skipNextSave = useRef(true);
-  const dirtyRef = useRef(false);
-  const latestRef = useRef({ title, content, contentText });
-  const updateNoteRef = useRef(updateNoteAsync);
-  const syncLinksRef = useRef(syncLinksAsync);
+  const latestRef = useRef<{
+    title: string;
+    content: TipTapDoc;
+    contentText: string;
+    sources: KnownSource[];
+  }>({ ...initial, sources: [] });
+  /** The saved version this editor is showing. */
+  const baseRef = useRef(note);
 
-  latestRef.current = { title, content, contentText };
-  updateNoteRef.current = updateNoteAsync;
-  syncLinksRef.current = syncLinksAsync;
-
-  async function persistNote(
-    id: string,
-    payload: { title: string; content: TipTapDoc; contentText: string }
-  ) {
-    await updateNoteRef.current({
-      id,
-      payload: {
-        title: payload.title,
-        content: payload.content,
-        content_text: payload.contentText,
-      },
-    });
-
-    const targetIds = Array.from(
-      collectNoteLinkIdsFromContent(payload.content)
-    ).filter((targetId) => targetId !== id);
-
-    await syncLinksRef.current({
-      sourceNoteId: id,
-      targetIds,
+  function recordEdit(change: Partial<typeof latestRef.current>) {
+    const latest = { ...latestRef.current, ...change };
+    latestRef.current = latest;
+    getNoteSaver().edit(baseRef.current, {
+      title: latest.title,
+      content: withoutPendingUploads(latest.content),
+      contentText: latest.contentText,
+      linkIds: Array.from(collectNoteLinkIdsFromContent(latest.content)),
+      sources: latest.sources,
     });
   }
+
+  useEffect(
+    () =>
+      getNoteSaver().onEvent((event) => {
+        if (event.type === "saved" && event.note.id === note.id) {
+          baseRef.current = event.note;
+        }
+      }),
+    [note.id]
+  );
+
+  // Show edits made on another device, unless this one has edits of its own
+  useEffect(() => {
+    const base = baseRef.current;
+    // Same-format timestamps from the database, so they compare as text
+    if (note.updated_at <= base.updated_at) return;
+    if (getNoteSaver().pending(note.id)) return;
+
+    const editor = editorRef.current;
+    const content = isTipTapDoc(note.content) ? note.content : EMPTY_DOC;
+    if (!sameJson(note.content, base.content)) {
+      // An image still uploading would lose its place
+      const uploading = !sameJson(
+        latestRef.current.content,
+        withoutPendingUploads(latestRef.current.content)
+      );
+      if (!editor || uploading) return;
+      const { from, to } = editor.state.selection;
+      editor
+        .chain()
+        // Undo must not bring the older version back
+        .setMeta("addToHistory", false)
+        .setContent(content as JSONContent, { emitUpdate: false })
+        .setTextSelection({ from, to })
+        .run();
+    }
+    baseRef.current = note;
+    latestRef.current = {
+      ...latestRef.current,
+      title: note.title,
+      content,
+      contentText: note.content_text,
+    };
+    setTitle(note.title);
+  }, [note, editorReady]);
+
+  // Leaving the note: save without the usual pause
+  useEffect(() => {
+    const id = note.id;
+    return () => void getNoteSaver().flush(id);
+  }, [note.id]);
 
   useEffect(() => {
     if (!focusTitleOnOpen) return;
@@ -156,59 +212,6 @@ function NoteEditorInner({
     consumeFocusTitle();
   }, [focusTitleOnOpen, consumeFocusTitle]);
 
-  useEffect(() => {
-    if (skipNextSave.current) {
-      skipNextSave.current = false;
-      return;
-    }
-
-    dirtyRef.current = true;
-    setSaveStatus("saving");
-
-    const timer = window.setTimeout(async () => {
-      const payload = latestRef.current;
-      try {
-        await persistNote(note.id, payload);
-        dirtyRef.current = false;
-        setSaveStatus("saved");
-      } catch {
-        setSaveStatus("error");
-        toast("Couldn’t save note", "error");
-      }
-    }, 800);
-
-    return () => window.clearTimeout(timer);
-  }, [title, content, contentText, note.id]);
-
-  useEffect(() => {
-    const id = note.id;
-    return () => {
-      if (!dirtyRef.current) return;
-      const payload = latestRef.current;
-      void (async () => {
-        try {
-          await updateNoteRef.current({
-            id,
-            payload: {
-              title: payload.title,
-              content: payload.content,
-              content_text: payload.contentText,
-            },
-          });
-          const targetIds = Array.from(
-            collectNoteLinkIdsFromContent(payload.content)
-          ).filter((targetId) => targetId !== id);
-          await syncLinksRef.current({
-            sourceNoteId: id,
-            targetIds,
-          });
-        } catch {
-          // Best-effort flush on unmount
-        }
-      })();
-    };
-  }, [note.id]);
-
   function handleTitleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter") {
       event.preventDefault();
@@ -218,11 +221,7 @@ function NoteEditorInner({
 
   function handleTitleInput(value: string) {
     setTitle(value);
-    const el = titleRef.current;
-    if (el) {
-      el.style.height = "auto";
-      el.style.height = `${el.scrollHeight}px`;
-    }
+    recordEdit({ title: value });
   }
 
   useEffect(() => {
@@ -230,7 +229,7 @@ function NoteEditorInner({
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
-  }, []);
+  }, [title]);
 
   function handleSourceCreated(source: Source) {
     const editor = editorRef.current;
@@ -254,7 +253,6 @@ function NoteEditorInner({
       setConfirmDelete(false);
       router.replace(folderId ? folderPath(folderId) : HOME_PATH);
     } catch {
-      setSaveStatus("error");
       toast("Couldn’t delete note", "error");
     }
   }
@@ -264,13 +262,14 @@ function NoteEditorInner({
     try {
       // Prefer live editor JSON so unsaved edits are included
       const liveContent =
-        (editorRef.current?.getJSON() as TipTapDoc | undefined) ?? content;
+        (editorRef.current?.getJSON() as TipTapDoc | undefined) ??
+        latestRef.current.content;
       await exportSingleNote(
         {
           ...note,
           title,
           content: liveContent,
-          content_text: contentText,
+          content_text: latestRef.current.contentText,
         },
         folders
       );
@@ -298,7 +297,7 @@ function NoteEditorInner({
         )}
 
         <div className="ml-auto flex items-center gap-2 pr-1">
-          <SaveIndicator status={saveStatus} />
+          <SaveIndicator state={saveState} />
           <button
             type="button"
             onClick={() => void handleExport()}
@@ -320,6 +319,14 @@ function NoteEditorInner({
         </div>
       </header>
 
+      {saveState.otherVersion ? (
+        <OtherVersionNotice
+          title={saveState.otherVersion.title}
+          onOpen={() => openNote(saveState.otherVersion!.noteId)}
+          onDismiss={() => getNoteSaver().dismissOtherVersion(note.id)}
+        />
+      ) : null}
+
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-editor px-4 pb-24 pt-4 md:px-12 md:pt-8">
           <NoteFolderBreadcrumb
@@ -331,6 +338,7 @@ function NoteEditorInner({
           <textarea
             ref={titleRef}
             value={title}
+            readOnly={!editable}
             onChange={(e) => handleTitleInput(e.target.value)}
             onKeyDown={handleTitleKeyDown}
             placeholder="Untitled"
@@ -362,19 +370,20 @@ function NoteEditorInner({
           <div className="mt-5">
             <RichTextEditor
               noteId={note.id}
-              content={content}
+              content={initial.content}
+              editable={editable}
               sources={sources}
-              sourcesReady={sourcesLoaded}
+              sourcesReady={sourcesLoaded && editable}
               onReady={(editor) => {
                 editorRef.current = editor;
+                setEditorReady(true);
               }}
               onUploadReady={(upload) => {
                 uploadImagesRef.current = upload;
               }}
-              onUpdate={(nextContent, plainText) => {
-                setContent(nextContent);
-                setContentText(plainText);
-              }}
+              onUpdate={(content, contentText, shownSources) =>
+                recordEdit({ content, contentText, sources: shownSources })
+              }
             />
           </div>
 
@@ -393,7 +402,8 @@ function NoteEditorInner({
   );
 }
 
-function SaveIndicator({ status }: { status: SaveStatus }) {
+function SaveIndicator({ state }: { state: SaveState }) {
+  const { status, onDevice } = state;
   if (status === "idle") return null;
 
   const label =
@@ -401,18 +411,63 @@ function SaveIndicator({ status }: { status: SaveStatus }) {
       ? "Saving…"
       : status === "saved"
         ? "Saved"
-        : "Couldn’t save";
+        : onDevice
+          ? "Saved on this device"
+          : "Not saved yet";
 
   return (
     <span
       className={cn(
         "text-xs transition-opacity duration-normal ease-out",
-        status === "error" ? "text-danger" : "text-muted-subtle"
+        status === "waiting" && !onDevice ? "text-danger" : "text-muted-subtle"
       )}
+      title={
+        status === "waiting"
+          ? "This will sync by itself when the connection is back"
+          : undefined
+      }
       aria-live="polite"
     >
       {label}
     </span>
+  );
+}
+
+function OtherVersionNotice({
+  title,
+  onOpen,
+  onDismiss,
+}: {
+  title: string;
+  onOpen: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className="mx-4 mt-2 shrink-0 rounded-lg border border-border bg-background px-3.5 pb-1 pt-3 text-sm text-foreground md:mx-auto md:w-full md:max-w-editor"
+    >
+      <p>
+        This note was also changed on another device. That version was kept as
+        “{title}”.
+      </p>
+      <div className="mt-1 flex gap-1">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="min-h-11 rounded-md px-2 text-accent transition-colors duration-fast ease-out hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
+        >
+          Open other version
+        </button>
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="min-h-11 rounded-md px-2 text-muted transition-colors duration-fast ease-out hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
+        >
+          Dismiss
+        </button>
+      </div>
+    </div>
   );
 }
 

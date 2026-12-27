@@ -30,6 +30,14 @@ export type Note = {
   folder_id: FolderId | null;
 };
 
+/** What the note list needs. Never save one of these back as a note. */
+export type NoteSummary = Omit<Note, "content" | "content_text"> & {
+  /** Start of the note text. */
+  preview: string;
+  /** First image in the note. */
+  thumbnail: string | null;
+};
+
 export type Folder = {
   id: FolderId;
   name: string;

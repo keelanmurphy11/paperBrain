@@ -1,14 +1,14 @@
 "use client";
 
 import { formatNoteDate } from "@/lib/format";
-import { getFirstNoteImageSrc, getNotePreview } from "@/lib/notes";
+import { getNotePreview } from "@/lib/notes";
 import { NOTE_DRAG_MIME } from "@/hooks/use-folders";
-import type { Note } from "@/types";
+import type { NoteSummary } from "@/types";
 import { cn } from "@/lib/utils";
 import { useState, type DragEvent as ReactDragEvent } from "react";
 
 type NoteListItemProps = {
-  note: Note;
+  note: NoteSummary;
   selected?: boolean;
   onSelect: (id: string) => void;
   /** Optional secondary line under the date (e.g. folder path in All Notes). */
@@ -23,10 +23,10 @@ export function NoteListItem({
   meta,
   onMetaClick,
 }: NoteListItemProps) {
-  const thumbnail = getFirstNoteImageSrc(note.content);
+  const thumbnail = note.thumbnail;
   const [thumbFailed, setThumbFailed] = useState(false);
   const showThumb = Boolean(thumbnail) && !thumbFailed;
-  const preview = getNotePreview(note.content_text, 140);
+  const preview = getNotePreview(note.preview, 140);
   const title = note.title.trim() || "Untitled";
 
   function handleDragStart(event: ReactDragEvent) {

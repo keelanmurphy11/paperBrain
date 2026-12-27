@@ -1,4 +1,4 @@
-import type { Note } from "@/types";
+import type { NoteSummary } from "@/types";
 
 /** Rank notes by fuzzy title match. Higher is better; 0 = no match. */
 export function scoreNoteTitle(query: string, title: string): number {
@@ -30,10 +30,10 @@ export function scoreNoteTitle(query: string, title: string): number {
 }
 
 export function fuzzyMatchNotes(
-  notes: Note[],
+  notes: NoteSummary[],
   query: string,
   options?: { excludeId?: string; limit?: number }
-): Note[] {
+): NoteSummary[] {
   const excludeId = options?.excludeId;
   const limit = options?.limit ?? 8;
 

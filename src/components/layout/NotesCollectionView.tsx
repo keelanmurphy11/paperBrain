@@ -13,12 +13,12 @@ import { useAppNav } from "@/hooks/use-app-nav";
 import { useNoteSort } from "@/hooks/use-note-sort";
 import { parseNoteIdFromPath } from "@/lib/navigation";
 import { sortNotes } from "@/lib/notes";
-import type { Folder, Note } from "@/types";
+import type { Folder, NoteSummary } from "@/types";
 import { cn } from "@/lib/utils";
 
 type NotesCollectionViewProps = {
   title: string;
-  notes: Note[];
+  notes: NoteSummary[];
   isLoading?: boolean;
   isError?: boolean;
   errorMessage?: string;
@@ -31,7 +31,7 @@ type NotesCollectionViewProps = {
   breadcrumb?: { id: string; name: string } | null;
   subfolders?: Folder[];
   /** All notes (used for subfolder counts). Defaults to `notes`. */
-  allNotesForCounts?: Note[];
+  allNotesForCounts?: NoteSummary[];
   /** Show rename/delete overflow near the title. */
   folderActions?: {
     canMutate: boolean;
@@ -39,9 +39,9 @@ type NotesCollectionViewProps = {
     onDelete: () => void;
   } | null;
   /** Optional meta under each row (e.g. folder path on All Notes). */
-  getNoteMeta?: (note: Note) => string | null | undefined;
+  getNoteMeta?: (note: NoteSummary) => string | null | undefined;
   /** When set, meta line becomes a clickable folder link. */
-  onNoteMetaClick?: (note: Note) => void;
+  onNoteMetaClick?: (note: NoteSummary) => void;
   headerExtra?: ReactNode;
   className?: string;
 };
