@@ -28,6 +28,8 @@ cp .env.example .env.local
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Anon / public API key |
+| `GEMINI_API_KEY` | For podcasts | Free key from [Google AI Studio](https://aistudio.google.com/apikey). Server only: never prefix it with `NEXT_PUBLIC_` |
+| `YOUTUBE_API_KEY` | No | YouTube Data API key. Lets podcasts be found on YouTube by name when Apple's directory doesn't have them |
 | `SUPABASE_ACCESS_TOKEN` | No | Personal access token for CLI (`supabase db push`) |
 
 ## Database setup
@@ -42,6 +44,7 @@ Migrations live in `supabase/migrations/`:
 6. `20260719190000_note_template_type.sql` — added `notes.template_type` (later removed)
 7. `20260719200000_drop_note_template_type.sql` — drops `notes.template_type`
 8. `20261227165652_source_details.sql` — show, episode, guests, date and type on `sources`
+9. `20261227171151_podcast_jobs.sql` — podcast jobs, and the function that saves a finished podcast note
 
 On a database that already holds notes, run `supabase/backup/before_improvements.sql` once before migration 8. It copies every notes table into a separate schema and prints the live and copied counts, which must match.
 
@@ -93,6 +96,19 @@ Tests never touch the live database. `tests/support/database.ts` starts an in-me
 The browser tests build the app and run it against `e2e/backend.ts`, a local stand-in for Supabase. They need the [PostgREST](https://github.com/PostgREST/postgrest/releases) binary on `PATH` or in `POSTGREST_BIN`, and `npx playwright install chromium` once. Image upload is not covered.
 
 Both suites run on every pull request.
+
+Gemini, Apple Podcasts and Spotify are played by `e2e/fake-web.mjs`, which is loaded into the app's server only during browser tests. No test uses a real key.
+
+## Podcast notes
+
+**Add podcast** turns an episode into a note:
+
+1. `src/lib/podcast/find.ts` works out which episode a link, name or number means. If there is any doubt, the app asks.
+2. A row in `podcast_jobs` records the request. `src/lib/podcast/run-job.ts` works through it in small saved steps, so it survives Vercel's 5 minute limit and the app being closed.
+3. Gemini hears the episode from the show's public feed, YouTube or an upload. Long episodes are done in 45 minute parts and combined. The next way in is tried when one fails.
+4. `save_podcast_note` saves the note, source and tags together.
+
+When the free daily allowance runs out, the job waits and carries on the next time the app is open after Google's reset. Only the owner of the oldest note can use it. Another AI can be added by implementing `Ai` in `src/lib/ai/types.ts`.
 
 ## Keyboard shortcuts
 

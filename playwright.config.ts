@@ -4,6 +4,9 @@ import { APP_PORT, BACKEND_URL } from "./e2e/config";
 const env = {
   NEXT_PUBLIC_SUPABASE_URL: BACKEND_URL,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "local-browser-tests-only",
+  // Gemini and the podcast directories are played by e2e/fake-web.mjs.
+  GEMINI_API_KEY: "local-browser-tests-only",
+  NODE_OPTIONS: "--import=./e2e/fake-web.mjs",
 };
 
 export default defineConfig({
