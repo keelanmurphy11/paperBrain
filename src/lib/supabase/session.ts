@@ -41,6 +41,10 @@ export async function updateSession(request: NextRequest) {
     pathname === "/sw.js" ||
     pathname === "/manifest.webmanifest";
 
+  if (!user && pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  }
+
   if (!user && !isLoginPage && !isPublicShell) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";

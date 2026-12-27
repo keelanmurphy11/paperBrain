@@ -4,7 +4,7 @@ A personal notes app for capturing research, linking ideas with `[[wiki links]]`
 
 ## Stack
 
-- **Next.js 14** (App Router) + TypeScript + Tailwind
+- **Next.js 16** (App Router) + TypeScript + Tailwind
 - **Supabase** (Auth, Postgres, RLS)
 - **TipTap** editor
 - **TanStack Query** + Zustand
@@ -12,7 +12,7 @@ A personal notes app for capturing research, linking ideas with `[[wiki links]]`
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 22
 - A [Supabase](https://supabase.com) project
 - (Optional) [Supabase CLI](https://supabase.com/docs/guides/cli) for applying migrations
 
@@ -41,6 +41,11 @@ Migrations live in `supabase/migrations/`:
 5. `20260719180000_note_images_storage.sql` — `note-images` Storage bucket + owner-scoped RLS
 6. `20260719190000_note_template_type.sql` — added `notes.template_type` (later removed)
 7. `20260719200000_drop_note_template_type.sql` — drops `notes.template_type`
+8. `20261227180000_source_details.sql` — show, episode, guests, date and type on `sources`
+
+On a database that already holds notes, run `supabase/backup/before_improvements.sql` once before migration 8. It copies every notes table into a separate schema and prints the live and copied counts, which must match.
+
+Rules for new migrations: only add things, apply them before merging code that needs them, and keep search indexes and job progress in their own tables, because any update to a `notes` row changes its "last edited" time.
 
 ### Option A — Supabase CLI (recommended)
 
@@ -75,6 +80,17 @@ Open [http://localhost:3000](http://localhost:3000), sign in, and start writing.
 | `npm start` | Serve production build |
 | `npm run icons` | Generate PWA PNGs from `public/icon.svg` |
 | `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript |
+| `npm test` | Unit tests, plus database tests that run the real migrations |
+| `npm run e2e` | Browser tests at laptop and iPhone size |
+
+## Tests
+
+Tests never touch the live database. `tests/support/database.ts` starts an in-memory Postgres (PGlite) with every migration applied and has helpers for adding notes as a signed-in user. `pg_trgm`, `unaccent` and `vector` are available to `create extension`. PGlite can be a newer Postgres than the live project (17), so avoid SQL that needs a version after 17.
+
+The browser tests build the app and run it against `e2e/backend.ts`, a local stand-in for Supabase. They need the [PostgREST](https://github.com/PostgREST/postgrest/releases) binary on `PATH` or in `POSTGREST_BIN`, and `npx playwright install chromium` once. Image upload is not covered.
+
+Both suites run on every pull request.
 
 ## Keyboard shortcuts
 
@@ -109,7 +125,10 @@ src/
   hooks/               # React Query hooks
   lib/                 # Supabase clients, APIs
   store/               # UI + toast state
+tests/                 # unit and database tests
+e2e/                   # browser tests and their local backend
 supabase/migrations/   # Postgres schema + search RPC
+supabase/backup/       # one-off copy of the notes tables
 public/                # icons, service worker
 ```
 

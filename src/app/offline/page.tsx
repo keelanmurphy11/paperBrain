@@ -14,6 +14,8 @@ export default function OfflinePage() {
         paperBrain can’t reach the network right now. Check your connection and
         try again.
       </p>
+      {/* A full page load, so it retries the network. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a
         href="/"
         className="mt-6 rounded-lg bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors duration-fast ease-out hover:bg-accent-hover"

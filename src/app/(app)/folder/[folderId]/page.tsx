@@ -1,9 +1,10 @@
 import { FolderView } from "@/components/layout/FolderView";
 
 type FolderPageProps = {
-  params: { folderId: string };
+  params: Promise<{ folderId: string }>;
 };
 
-export default function FolderPage({ params }: FolderPageProps) {
-  return <FolderView folderId={params.folderId} />;
+export default async function FolderPage({ params }: FolderPageProps) {
+  const { folderId } = await params;
+  return <FolderView folderId={folderId} />;
 }
