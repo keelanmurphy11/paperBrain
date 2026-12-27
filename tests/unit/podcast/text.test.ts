@@ -1,3 +1,4 @@
+import { coverParts } from "@/lib/podcast/notes";
 import { describe, expect, it } from "vitest";
 import { parseFeed, readDuration } from "@/lib/podcast/feed";
 import { findUrl, readLink } from "@/lib/podcast/links";
@@ -135,4 +136,25 @@ it("tells the full episode on YouTube from a clip and from another show", () => 
   expect(isSameEpisode(episode, video({ title: "How to Build Muscle | Strength Lab", seconds: 7000 }))).toBe(true);
   expect(isSameEpisode(episode, video({ seconds: 600 }))).toBe(false);
   expect(isSameEpisode(episode, video({ title: "How to Sleep", show: "Other" }))).toBe(false);
+});
+
+describe("combining a long episode", () => {
+  const part = (time: string, text: string, heard = true) => ({
+    heard,
+    focus_match: "good" as const,
+    summary: "Sum.",
+    topics: heard ? [{ title: text, bullets: [{ text, time }] }] : [],
+    people: [],
+    tags: [],
+  });
+
+  it("puts back a part the combining left out, and names a silent one", () => {
+    const result = coverParts(part("0:10:00", "first"), [
+      { clip: { start: 0, end: 2000 }, notes: part("0:10:00", "first") },
+      { clip: { start: 2000, end: 4000 }, notes: part("0:50:00", "second") },
+      { clip: { start: 4000, end: null }, notes: part("", "", false) },
+    ]);
+    expect(result.topics.map((topic) => topic.title)).toEqual(["first", "second"]);
+    expect(result.summary).toBe("Sum. No notes could be taken from 1:06:40 to the end.");
+  });
 });

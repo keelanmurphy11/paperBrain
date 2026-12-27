@@ -2,6 +2,7 @@ import { AiError, type Ai, type AiAnswer, type AiRequest, type Clip, type Media 
 import { buildNote } from "@/lib/podcast/note-doc";
 import {
   combinePrompt,
+  coverParts,
   INSTRUCTIONS,
   listenPrompt,
   notesJsonSchema,
@@ -376,6 +377,7 @@ export async function runJob(job: JobRow, deps: JobDeps): Promise<RunResult> {
       notes = state.combined.notes;
       if (!notes.topics.length) throw new PodcastError("Gemini returned an empty note. Tap Try again.");
     }
+    notes = coverParts(notes, parts.map((part) => ({ clip: part.clip, notes: part.notes! })));
 
     const current = route();
     const spans = parts.map((part) => {

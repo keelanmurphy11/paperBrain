@@ -106,7 +106,33 @@ export function listenPrompt(asked: Asked, clip: Clip | null, total: number): st
 }
 
 export function combinePrompt(asked: Asked, parts: Notes[]): string {
-  return `${about(asked)}\n\nBelow are notes on each part of the episode, in order, with times counted from the start of the episode. Turn them into one set: ${BULLETS[asked.detail].whole}. Merge points that repeat, keep the most useful ones, and group them by topic across the whole episode. Copy each time from the note it came from. Add nothing that isn't in these notes.\n\n${JSON.stringify(parts)}`;
+  return `${about(asked)}\n\nBelow are notes on each part of the episode, in order, with times counted from the start of the episode. Turn them into one set: ${BULLETS[asked.detail].whole}. Every part must be represented, the last as much as the first. Merge points that repeat, keep the most useful ones, and group them by topic across the whole episode. Copy each time from the note it came from. Add nothing that isn't in these notes.\n\n${JSON.stringify(parts)}`;
+}
+
+/**
+ * Combining can quietly drop a whole stretch of a long episode. Put back a few
+ * points from any part that has none, and say which parts gave nothing.
+ */
+export function coverParts(
+  combined: Notes,
+  parts: { clip: Clip | null; notes: Notes }[]
+): Notes {
+  const times = (notes: Notes) =>
+    notes.topics.flatMap((topic) => topic.bullets.flatMap((bullet) => parseTime(bullet.time) ?? []));
+  const kept = times(combined);
+  const topics = [...combined.topics];
+  const silent: string[] = [];
+  for (const { clip, notes } of parts) {
+    if (!clip) continue;
+    const end = clip.end ?? Infinity;
+    if (!notes.heard || !notes.topics.length) {
+      silent.push(`${formatTime(clip.start)} to ${clip.end === null ? "the end" : formatTime(clip.end)}`);
+    } else if (times(notes).length && !kept.some((time) => time >= clip.start && time < end)) {
+      topics.push(...notes.topics.slice(0, 2).map((topic) => ({ ...topic, bullets: topic.bullets.slice(0, 3) })));
+    }
+  }
+  const warning = silent.length ? ` No notes could be taken from ${silent.join(" or ")}.` : "";
+  return { ...combined, topics, summary: `${combined.summary}${warning}`.trim() };
 }
 
 /** Read the AI's answer. Null when it isn't usable. */
