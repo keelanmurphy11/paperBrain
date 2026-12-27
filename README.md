@@ -41,9 +41,11 @@ Migrations live in `supabase/migrations/`:
 5. `20260719180000_note_images_storage.sql` — `note-images` Storage bucket + owner-scoped RLS
 6. `20260719190000_note_template_type.sql` — added `notes.template_type` (later removed)
 7. `20260719200000_drop_note_template_type.sql` — drops `notes.template_type`
-8. `20261227180000_source_details.sql` — show, episode, guests, date and type on `sources`
+8. `20261227165652_source_details.sql` — show, episode, guests, date and type on `sources`
 
 On a database that already holds notes, run `supabase/backup/before_improvements.sql` once before migration 8. It copies every notes table into a separate schema and prints the live and copied counts, which must match.
+
+On the live project the backup and migration 8 were applied on 2026-12-27. Migration 7 has not been applied there, so `notes.template_type` still exists. Check `npx supabase db push --dry-run` before pushing, because a push may drop that column.
 
 Rules for new migrations: only add things, apply them before merging code that needs them, and keep search indexes and job progress in their own tables, because any update to a `notes` row changes its "last edited" time.
 
