@@ -123,6 +123,11 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await watchFrames(page);
     await openInbox(page);
 
+    // Looking at a note must not count as editing it
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "PATCH") writes.push(request.url());
+    });
     const frames = await openNote(page, title);
     expect(frames.length).toBeGreaterThan(10);
     const settled = frames.at(-1)!;
@@ -139,6 +144,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     // Starts faint and only gets clearer; never shown, hidden and shown again
     expect(opacities).toEqual([...opacities].sort((a, b) => a - b));
     expect(opacities[0] < 1).toBe(phone && reducedMotion === "no-preference");
+
+    await page.waitForTimeout(1500);
+    expect(writes).toEqual([]);
 
     // Swiping back is animated by iOS, so the page must not add its own
     await page.evaluate(() => (window.paintedFrames = []));

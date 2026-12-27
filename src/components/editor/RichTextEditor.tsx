@@ -218,7 +218,8 @@ export function RichTextEditor({
 
   useEffect(() => {
     if (!editor) return;
-    editor.setEditable(editable);
+    // Not an edit: without the second argument, merely opening a note saved it
+    editor.setEditable(editable, false);
   }, [editor, editable]);
 
   useEffect(() => {
