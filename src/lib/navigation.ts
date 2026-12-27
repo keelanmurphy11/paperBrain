@@ -10,7 +10,6 @@ export function folderPath(folderId: string): string {
 
 export const HOME_PATH = "/";
 export const SEARCH_PATH = "/search";
-export const PODCAST_PATH = "/podcast";
 export const REVIEW_PATH = "/review";
 
 /** Destination for a search result's folder chip / scoped-folder navigation. */

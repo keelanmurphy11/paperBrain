@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Json } from "@/types";
 
 /** A place the episode can be heard, in the order they will be tried. */
 export const routeSchema = z.discriminatedUnion("kind", [
@@ -8,10 +9,21 @@ export const routeSchema = z.discriminatedUnion("kind", [
     kind: z.literal("upload"),
     fileName: z.string().regex(/^files\/[a-z0-9-]{1,40}$/),
   }),
+  /** A study or article read from its web page or PDF link. */
+  z.object({ kind: z.literal("page"), url: z.url({ protocol: /^https?$/ }) }),
 ]);
 export type Route = z.infer<typeof routeSchema>;
 
+export const SOURCE_KINDS = ["podcast", "video", "study", "article"] as const;
+export type SourceKind = (typeof SOURCE_KINDS)[number];
+
+export function isWritten(kind: SourceKind = "podcast"): boolean {
+  return kind === "study" || kind === "article";
+}
+
+/** What is being summarised: an episode, a video, a study or an article. */
 export const episodeSchema = z.object({
+  kind: z.enum(SOURCE_KINDS).default("podcast"),
   title: z.string().trim().min(1).max(500),
   show: z.string().max(300).nullable(),
   /** The page to open from the note. */
@@ -22,7 +34,8 @@ export const episodeSchema = z.object({
   description: z.string().max(2000).nullable(),
   routes: z.array(routeSchema).min(1).max(4),
 });
-export type Episode = z.infer<typeof episodeSchema>;
+/** Older saved jobs and the podcast finder leave out the kind: a podcast. */
+export type Episode = z.input<typeof episodeSchema>;
 
 export type FindResult = {
   /** True when the first episode is the one asked for beyond doubt. */
@@ -62,9 +75,10 @@ export const newJobSchema = z.object({
   episode: episodeSchema,
   focus: z.string().trim().max(1000),
   detail: z.enum(DETAILS),
-  folderId: z.uuid().nullable(),
+  /** The note the result is added to. */
+  noteId: z.uuid(),
 });
-export type NewJob = z.infer<typeof newJobSchema>;
+export type NewJob = z.input<typeof newJobSchema>;
 
 export type JobStatus = "queued" | "working" | "waiting" | "done" | "failed";
 
@@ -80,12 +94,36 @@ export type PodcastJob = {
   resume_at: string | null;
   lease_until: string | null;
   note_id: string | null;
+  /** Finished notes that haven't been added to the note yet. */
+  result: NoteResult | null;
   created_at: string;
   updated_at: string;
 };
 
 export const JOB_COLUMNS =
-  "id, status, episode, focus, detail, progress, error, resume_at, lease_until, note_id, created_at, updated_at";
+  "id, status, episode, focus, detail, progress, error, resume_at, lease_until, note_id, result:state->result, created_at, updated_at";
+
+/** What gets added to the end of a note. */
+export type NoteResult = {
+  /** Used if the note has no title yet. */
+  title: string;
+  blocks: Json[];
+  contentText: string;
+  source: {
+    /** Also marks the source in the note, so it is never added twice. */
+    id: string;
+    url: string;
+    title: string;
+    source_type: "podcast" | "video" | "article";
+    show_name: string | null;
+    episode_title: string;
+    guests: string[];
+    published_on: string | null;
+  };
+  tags: string[];
+  /** What each part of a recording gave, kept to check that all of it was heard. */
+  heard: { from: number; bullets: number; first: string; last: string }[];
+};
 
 /** Shown to the person as it is. Say what happened and what to do next. */
 export class PodcastError extends Error {

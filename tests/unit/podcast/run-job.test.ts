@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AiError, type Ai, type AiAnswer, type AiRequest } from "@/lib/ai/types";
-import type { NoteDraft } from "@/lib/podcast/note-doc";
 import type { Notes } from "@/lib/podcast/notes";
 import {
   LeaseLost,
@@ -11,7 +10,8 @@ import {
   type JobPatch,
   type JobRow,
 } from "@/lib/podcast/run-job";
-import type { Episode } from "@/lib/podcast/types";
+import type { Page } from "@/lib/podcast/page";
+import type { Episode, NoteResult } from "@/lib/podcast/types";
 
 const VIDEO = { kind: "youtube", videoId: "dQw4w9WgXcQ" } as const;
 const FEED = { kind: "feed", url: "https://cdn.example/a.mp3" } as const;
@@ -37,16 +37,19 @@ function setup(options: {
   reply: Reply;
   startError?: (request: AiRequest, count: number) => AiError | null;
   runMs?: number;
+  kind?: Episode["kind"];
+  page?: Page;
 }) {
   let clock = Date.parse("2026-12-27T12:00:00Z");
   const requests: (AiRequest & { at: number })[] = [];
   const answers = new Map<string, AiAnswer>();
-  const saved: NoteDraft[] = [];
+  const saved: NoteResult[] = [];
   let attempts = 0;
   const row: JobRow & JobPatch = {
     id: "job",
     status: "queued",
     episode: {
+      kind: options.kind,
       title: "Build Strength",
       show: "Strength Lab",
       url: "https://example.com/e",
@@ -91,6 +94,7 @@ function setup(options: {
         row.status = "done";
       },
       findOnYoutube: async () => null,
+      readPage: async () => options.page!,
     });
   return { run, row, requests, saved, clock: () => clock };
 }
@@ -113,7 +117,7 @@ describe("running a podcast job", () => {
       tags: ["strength"],
     });
     expect(note.contentText).toBe("Train hard.\nSets\nTen sets a week. 1:00");
-    expect(JSON.stringify(note.content)).toContain("watch?v=dQw4w9WgXcQ&t=60s");
+    expect(JSON.stringify(note.blocks)).toContain("watch?v=dQw4w9WgXcQ&t=60s");
   });
 
   it("splits three hours into parts, moves the times and combines them", async () => {
@@ -175,7 +179,7 @@ describe("running a podcast job", () => {
       "file",
     ]);
     // The feed's times don't line up with the video, so they aren't links.
-    expect(JSON.stringify(job.saved[0].content)).not.toContain("youtube.com");
+    expect(JSON.stringify(job.saved[0].blocks)).not.toContain("youtube.com");
   });
 
   it("never writes a note when Gemini heard nothing", async () => {
@@ -248,10 +252,41 @@ describe("running a podcast job", () => {
         throw new LeaseLost();
       },
       saveNote: async () => {},
+      readPage: async () => {
+        throw new Error("Not a page");
+      },
       findOnYoutube: async () => null,
       now: () => 0,
     }).catch((error) => error);
     expect(result).toBe("finished");
+  });
+});
+
+describe("studies and articles", () => {
+  const PAGE = [{ kind: "page", url: "https://journal.example/a" }] as const;
+  const page: Page = { kind: "text", text: "Ten sets beat five.", title: "Sets", site: null, publishedOn: null };
+
+  it("sends the words with the request, and marks the source with the job's id", async () => {
+    const job = setup({ kind: "study", routes: [...PAGE], seconds: null, page, reply: notes("Ten sets.", "") });
+    await job.run();
+    expect(job.requests).toHaveLength(1);
+    expect(job.requests[0].media).toBeUndefined();
+    expect(job.requests[0].prompt).toContain("<document>\nTen sets beat five.\n</document>");
+    expect(job.saved[0].source).toMatchObject({ id: "job", source_type: "article" });
+    expect(job.saved[0].contentText).toContain("Ten sets.");
+  });
+
+  it("writes nothing when only a preview could be read", async () => {
+    const job = setup({
+      kind: "article",
+      routes: [...PAGE],
+      seconds: null,
+      page,
+      reply: notes("Teaser.", "", { complete: false }),
+    });
+    await job.run();
+    expect(job.saved).toHaveLength(0);
+    expect(job.row).toMatchObject({ status: "failed", error: expect.stringContaining("preview") });
   });
 });
 

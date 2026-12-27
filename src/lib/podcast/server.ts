@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import type { Ai } from "@/lib/ai/types";
+import { readPage } from "@/lib/podcast/page";
 import { LeaseLost, runJob, type JobPatch, type JobRow } from "@/lib/podcast/run-job";
 import { PodcastError } from "@/lib/podcast/types";
 import { findOnYoutube } from "@/lib/podcast/youtube";
@@ -19,13 +20,13 @@ const MAX_HOPS = 8;
 const SIGN_IN_MARGIN_MS = 6 * 60_000;
 
 export const NO_KEY =
-  "Podcast notes need a Gemini key. Add GEMINI_API_KEY in Vercel and redeploy.";
+  "This needs a Gemini key. Add GEMINI_API_KEY in Vercel and redeploy.";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 /** The signed-in owner's database client, or a response to send back instead. */
 export async function requireOwner(
-  refusal = "Only the owner of this app can add podcasts."
+  refusal = "Only the owner of this app can summarise sources."
 ): Promise<
   { supabase: Supabase; refused?: undefined } | { refused: Response }
 > {
@@ -118,17 +119,10 @@ async function work(supabase: Supabase, ai: Ai, jobId: string): Promise<"finishe
       save,
       findOnYoutube,
       deadline: started + RUN_MS,
-      async saveNote(draft) {
-        await save({ progress: "Saving the note" });
-        const { error: failure } = await supabase.rpc("save_podcast_note", {
-          p_job_id: jobId,
-          p_title: draft.title,
-          p_content: draft.content,
-          p_content_text: draft.contentText,
-          p_source: draft.source,
-          p_tags: draft.tags,
-        });
-        if (failure) throw failure;
+      readPage,
+      // The app adds it to the note, through the same saving as typing does.
+      async saveNote(result) {
+        await save({ status: "done", state: { result }, progress: "" });
       },
     });
   } catch (failure) {

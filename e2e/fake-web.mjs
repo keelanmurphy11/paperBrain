@@ -90,6 +90,13 @@ async function answer(url, init) {
   if (url.hostname === "cdn.example.com") {
     return new Response(new Uint8Array(9 * 1024 * 1024), { headers: { "content-type": "audio/mpeg" } });
   }
+  if (url.hostname === "journal.example.com") {
+    const words = "Ten hard sets a week built more muscle than five. ".repeat(60);
+    return new Response(
+      `<head><meta property="og:title" content="Sets and growth"></head><article><p>${words}</p></article>`,
+      { headers: { "content-type": "text/html" } }
+    );
+  }
   if (url.origin !== GEMINI) return json({ error: "Not covered by the tests" }, 404);
 
   if (url.pathname === "/upload/v1beta/files") {

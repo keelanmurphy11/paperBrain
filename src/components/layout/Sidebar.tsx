@@ -14,8 +14,7 @@ import {
 } from "@/hooks/use-folders";
 import { useNotes } from "@/hooks/use-notes";
 import { useToReview } from "@/hooks/use-review";
-import { features } from "@/lib/features";
-import { folderPath, HOME_PATH, PODCAST_PATH, REVIEW_PATH } from "@/lib/navigation";
+import { folderPath, HOME_PATH, REVIEW_PATH } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { toast } from "@/store/toast";
 import { useUiStore } from "@/store/ui";
@@ -116,25 +115,14 @@ export function Sidebar({
       <SidebarSearch>
         <nav aria-label="Notes navigation">
           <ul className="flex flex-col gap-0.5 px-2 pt-1">
-            {features.podcastAgent ? (
-              <>
-                <li>
-                  <SidebarNavItem
-                    href={PODCAST_PATH}
-                    label="Add podcast"
-                    active={pathname.startsWith(PODCAST_PATH)}
-                  />
-                </li>
-                <li>
-                  <SidebarNavItem
-                    href={REVIEW_PATH}
-                    label="To review"
-                    count={toReview.length}
-                    active={pathname.startsWith(REVIEW_PATH)}
-                  />
-                </li>
-              </>
-            ) : null}
+            <li>
+              <SidebarNavItem
+                href={REVIEW_PATH}
+                label="To review"
+                count={toReview.length}
+                active={pathname.startsWith(REVIEW_PATH)}
+              />
+            </li>
 
             <li>
               <SidebarNavItem
