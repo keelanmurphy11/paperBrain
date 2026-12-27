@@ -49,8 +49,8 @@ export type Source = {
   title: string | null;
   created_at: string;
   /*
-   * Added by 20261227180000_source_details.sql. Optional because the app must
-   * keep working against a database that doesn't have these columns yet.
+   * Added by 20261227165652_source_details.sql. Live since
+   * 2026-12-27. Optional so that code building a plain source can omit them.
    */
   source_type?: SourceType | null;
   show_name?: string | null;

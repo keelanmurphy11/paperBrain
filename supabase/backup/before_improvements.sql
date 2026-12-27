@@ -1,5 +1,5 @@
 -- Copies every notes table inside the database. Run once, before the first
--- improvement migration (20261227180000_source_details.sql).
+-- improvement migration (20261227165652_source_details.sql).
 --
 -- It only reads the live tables. It stops with an error if the copy already
 -- exists, so it can never overwrite an earlier backup. The copy is not reachable

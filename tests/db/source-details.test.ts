@@ -9,7 +9,7 @@ import {
   readMigration,
 } from "../support/database";
 
-const MIGRATION = "20261227180000_source_details.sql";
+const MIGRATION = "20261227165652_source_details.sql";
 const TABLES = ["folders", "notes", "sources", "tags", "note_tags", "note_links"];
 
 /** Backup, then migration, against a database that already holds notes. */
