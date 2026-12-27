@@ -108,6 +108,7 @@ function describeMatch(result: SearchResult): string | null {
     const label = source?.title?.trim() || source?.url || "source";
     return `matched source: ${label}`;
   }
+  if (via.has("meaning") && !via.has("possible")) return "related";
   return null;
 }
 

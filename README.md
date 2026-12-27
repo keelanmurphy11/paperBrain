@@ -43,12 +43,23 @@ Migrations live in `supabase/migrations/`:
 7. `20260719200000_drop_note_template_type.sql` — drops `notes.template_type`
 8. `20261227165652_source_details.sql` — show, episode, guests, date and type on `sources`
 9. `20261227170602_note_list_fields.sql` — short preview and first image of a note, for the note list
+10. `20261227171305_smart_search.sql` — `find_notes`, the search index and passage tables
 
 On a database that already holds notes, run `supabase/backup/before_improvements.sql` once before migration 8. It copies every notes table into a separate schema and prints the live and copied counts, which must match.
 
-On the live project the backup and migrations 8 and 9 were applied on 2026-12-27. Migration 7 has not been applied there, so `notes.template_type` still exists. Check `npx supabase db push --dry-run` before pushing, because a push may drop that column.
+On the live project the backup and migrations 8 to 10 were applied on 2026-12-27. Migration 7 has not been applied there, so `notes.template_type` still exists. Check `npx supabase db push --dry-run` before pushing, because a push may drop that column.
 
 Rules for new migrations: only add things, apply them before merging code that needs them, and keep search indexes and job progress in their own tables, because any update to a `notes` row changes its "last edited" time.
+
+### Search function
+
+Search by meaning uses a Supabase Edge Function and the small model built into Supabase, so notes never leave the project. Deploy it once, and again after changing it:
+
+```bash
+npx supabase functions deploy search-meaning
+```
+
+Without it, search still matches words, names and typos.
 
 ### Option A — Supabase CLI (recommended)
 
@@ -92,6 +103,8 @@ Open [http://localhost:3000](http://localhost:3000), sign in, and start writing.
 Tests never touch the live database. `tests/support/database.ts` starts an in-memory Postgres (PGlite) with every migration applied and has helpers for adding notes as a signed-in user. `pg_trgm`, `unaccent` and `vector` are available to `create extension`. PGlite can be a newer Postgres than the live project (17), so avoid SQL that needs a version after 17.
 
 The browser tests build the app and run it against `e2e/backend.ts`, a local stand-in for Supabase. They need the [PostgREST](https://github.com/PostgREST/postgrest/releases) binary on `PATH` or in `POSTGREST_BIN`, and `npx playwright install chromium` once. Image upload is not covered.
+
+Search has its own set of sample notes and searches; see [tests/search/README.md](tests/search/README.md).
 
 Both suites run on every pull request.
 

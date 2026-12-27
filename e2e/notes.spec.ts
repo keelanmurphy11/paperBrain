@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { TEST_USER } from "./config";
+import { HYPERTROPHY, TEST_USER } from "./config";
 
 // Keep the tests off the internet (site icons come from Google).
 test.beforeEach(({ context }) =>
@@ -81,4 +81,33 @@ test("a source is added inside the note and survives a reload", async ({ page },
   expect((await saved).ok()).toBe(true);
   await page.reload();
   await expect(source).toBeVisible();
+});
+
+test("a topic search finds a related note that never uses the words", async ({ page }) => {
+  await signIn(page);
+  await writeNote(page, HYPERTROPHY.title, HYPERTROPHY.body);
+
+  await page.goto("/");
+  const search = page
+    .getByRole("searchbox", { name: "Search notes" })
+    .filter({ visible: true });
+  await search.fill("building muscle");
+  const result = page.getByRole("option", { name: HYPERTROPHY.title }).first();
+  await expect(result).toBeVisible();
+  await result.click();
+  await expect(page.getByPlaceholder("Untitled")).toHaveValue(HYPERTROPHY.title);
+});
+
+test("search still matches words and typos when meaning is unavailable", async ({ page }, info) => {
+  const title = `Magnesium ${info.project.name}`;
+  await signIn(page);
+  await writeNote(page, title, "Before bed.");
+  await page.route("**/functions/v1/**", (route) => route.abort());
+
+  await page.goto("/");
+  const search = page
+    .getByRole("searchbox", { name: "Search notes" })
+    .filter({ visible: true });
+  await search.fill("magnesum");
+  await expect(page.getByRole("option", { name: title })).toBeVisible();
 });
