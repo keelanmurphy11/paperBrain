@@ -77,6 +77,7 @@ function setup(options: {
       return id;
     },
     check: async (id) => answers.get(id)!,
+    ask: async () => "",
   };
   const run = () =>
     runJob(structuredClone(row), {

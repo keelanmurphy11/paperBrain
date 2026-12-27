@@ -75,4 +75,9 @@ export interface Ai {
   /** Start a request that keeps running without us. Returns its id. */
   start(request: AiRequest): Promise<string>;
   check(id: string): Promise<AiAnswer>;
+  /**
+   * Ask about private text and wait for the answer. Google is told not to keep
+   * the request, unlike `start`, which only works with stored requests.
+   */
+  ask(request: AiRequest, timeoutMs: number): Promise<string>;
 }

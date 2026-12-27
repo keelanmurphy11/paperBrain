@@ -123,6 +123,32 @@ export function createGemini(): Ai | null {
       return interaction.id;
     },
 
+    async ask(request, timeoutMs) {
+      const interaction = await client.interactions
+        .create(
+          {
+            model: request.model,
+            system_instruction: request.instructions,
+            input: input(request),
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema: request.schema,
+            },
+            generation_config: { thinking_level: "low" },
+            store: false,
+          },
+          { maxRetries: 0, timeout: timeoutMs }
+        )
+        .catch((error: unknown) => {
+          throw toAiError(error);
+        });
+      if (interaction.status !== "completed") {
+        throw toAiError({ message: `The request ended as ${interaction.status}` });
+      }
+      return interaction.output_text ?? "";
+    },
+
     async check(id) {
       const interaction = await client.interactions
         .get(id)

@@ -45,6 +45,31 @@ function notesFor(request) {
   };
 }
 
+/** Shortens every line to its first six words. The backup model and no storing are required. */
+function simplify(request) {
+  if (request.model !== "gemini-3.5-flash-lite" || request.store !== false) {
+    return json({ error: { message: "Simplify must not use the podcast allowance or be stored" } }, 400);
+  }
+  const { text } = request.input[0];
+  if (text.includes("used up")) return json({ error: { message: "Quota per day" } }, 429);
+  const { sections } = JSON.parse(text.slice(text.indexOf("{")));
+  const shorter = {
+    sections: sections.map(({ id, lines }) => ({
+      id,
+      lines: lines.map(({ n, kind, text: line }) => ({
+        kind,
+        text: line.split(" ").slice(0, 6).join(" "),
+        from: [n],
+      })),
+    })),
+  };
+  return json({
+    id: "s",
+    status: "completed",
+    steps: [{ type: "model_output", content: [{ type: "text", text: JSON.stringify(shorter) }] }],
+  });
+}
+
 async function answer(url, init) {
   if (url.hostname === "itunes.apple.com") {
     const term = (url.searchParams.get("term") ?? "").toLowerCase();
@@ -86,8 +111,10 @@ async function answer(url, init) {
   }
   if (url.pathname.endsWith(":countTokens")) return json({ error: { message: "No" } }, 400);
   if (url.pathname.endsWith("/interactions") && init?.method === "POST") {
+    const request = JSON.parse(init.body);
+    if (!request.background) return simplify(request);
     const id = `i${interactions.size + 1}`;
-    interactions.set(id, { polls: 0, notes: notesFor(JSON.parse(init.body)) });
+    interactions.set(id, { polls: 0, notes: notesFor(request) });
     return json({ id, status: "in_progress" });
   }
   const interaction = interactions.get(url.pathname.split("/").pop());

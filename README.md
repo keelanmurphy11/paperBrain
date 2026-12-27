@@ -125,6 +125,12 @@ Gemini, Apple Podcasts and Spotify are played by `e2e/fake-web.mjs`, which is lo
 
 When the free daily allowance runs out, the job waits and carries on the next time the app is open after Google's reset. Only the owner of the oldest note can use it. Another AI can be added by implementing `Ai` in `src/lib/ai/types.ts`.
 
+## Review and Simplify
+
+- **To review** lists notes the AI wrote or added to since you last marked them reviewed. A note counts when it has a source with a `source_type`, which only the AI sets.
+- **Simplify** (on any note) asks Gemini for a shorter version and shows it beside the original. Nothing is sent until you press the button in that window, and nothing changes until you choose it. Only the words are sent: not images, sources or link addresses. The original is stored in `note_simplifications` before the note changes, so **Undo** also works later and on another device.
+- Simplify only uses the backup model, so it never spends the main model's daily requests that podcasts need, and asks Google not to store the request.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { notesQueryKey } from "@/hooks/use-notes";
+import { toReviewQueryKey } from "@/hooks/use-review";
 import { tagsQueryKey } from "@/hooks/use-tags";
 import { continueJob, fetchJobs } from "@/lib/podcast/client";
 import type { PodcastJob } from "@/lib/podcast/types";
@@ -54,6 +55,7 @@ export function PodcastJobWatcher() {
       }
       if (job.status === "done" && active.current.has(job.id)) {
         void queryClient.invalidateQueries({ queryKey: notesQueryKey });
+        void queryClient.invalidateQueries({ queryKey: toReviewQueryKey });
         void queryClient.invalidateQueries({ queryKey: tagsQueryKey() });
         toast(`Notes ready: ${job.episode.title}`, "success");
       }

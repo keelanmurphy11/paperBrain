@@ -24,7 +24,9 @@ export const NO_KEY =
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 /** The signed-in owner's database client, or a response to send back instead. */
-export async function requireOwner(): Promise<
+export async function requireOwner(
+  refusal = "Only the owner of this app can add podcasts."
+): Promise<
   { supabase: Supabase; refused?: undefined } | { refused: Response }
 > {
   const supabase = await createClient();
@@ -34,7 +36,7 @@ export async function requireOwner(): Promise<
     return { refused: problem("Couldn’t check your account. Try again.", 500) };
   }
   if (data !== true) {
-    return { refused: problem("Only the owner of this app can add podcasts.", 403) };
+    return { refused: problem(refusal, 403) };
   }
   return { supabase };
 }
