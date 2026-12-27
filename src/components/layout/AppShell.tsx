@@ -8,7 +8,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { MobileSearchOverlay } from "@/components/search/SidebarSearch";
 import { useAppNav } from "@/hooks/use-app-nav";
 import { useFolders } from "@/hooks/use-folders";
-import { useCreateNote, useNotes } from "@/hooks/use-notes";
+import { useCreateNote, useNotes, useNoteSync } from "@/hooks/use-notes";
 import {
   parseFolderIdFromPath,
   parseNoteIdFromPath,
@@ -30,6 +30,7 @@ type AppShellProps = {
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  useNoteSync();
   const { data: notes = [], isLoading, isError, error } = useNotes();
   const { data: folders = [] } = useFolders();
   const createNote = useCreateNote();

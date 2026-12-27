@@ -18,10 +18,10 @@ import { folderPath, HOME_PATH, PODCAST_PATH } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { toast } from "@/store/toast";
 import { useUiStore } from "@/store/ui";
-import type { FolderId, Note } from "@/types";
+import type { FolderId, NoteSummary } from "@/types";
 
 type SidebarProps = {
-  notes?: Note[];
+  notes?: NoteSummary[];
   isMobileFolderList?: boolean;
   onNewNoteInFolder: (folderId: FolderId) => void;
   isLoading?: boolean;

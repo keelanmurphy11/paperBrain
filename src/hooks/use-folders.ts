@@ -15,8 +15,8 @@ import {
   type CreateFolderOptions,
   type DeleteFolderMode,
 } from "@/lib/folders-api";
-import { notesQueryKey } from "@/hooks/use-notes";
-import type { Folder, FolderId, Note } from "@/types";
+import { cacheNote, noteQueryKey, notesQueryKey } from "@/hooks/use-notes";
+import type { Folder, FolderId, Note, NoteSummary } from "@/types";
 
 export const foldersQueryKey = ["folders"] as const;
 
@@ -77,6 +77,7 @@ export function useDeleteFolder() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: foldersQueryKey }),
         queryClient.invalidateQueries({ queryKey: notesQueryKey }),
+        queryClient.invalidateQueries({ queryKey: ["note"] }),
       ]);
     },
   });
@@ -95,27 +96,27 @@ export function useMoveNoteToFolder() {
     }) => moveNoteToFolder(noteId, folderId),
     onMutate: async ({ noteId, folderId }) => {
       await queryClient.cancelQueries({ queryKey: notesQueryKey });
-      const previous = queryClient.getQueryData<Note[]>(notesQueryKey);
+      const previous = queryClient.getQueryData<NoteSummary[]>(notesQueryKey);
+      const previousNote = queryClient.getQueryData<Note>(noteQueryKey(noteId));
 
-      queryClient.setQueryData<Note[]>(notesQueryKey, (prev) =>
-        (prev ?? []).map((n) =>
-          n.id === noteId ? { ...n, folder_id: folderId } : n
-        )
+      queryClient.setQueryData<NoteSummary[]>(notesQueryKey, (prev) =>
+        prev?.map((n) => (n.id === noteId ? { ...n, folder_id: folderId } : n))
+      );
+      queryClient.setQueryData<Note | null>(noteQueryKey(noteId), (prev) =>
+        prev ? { ...prev, folder_id: folderId } : prev
       );
 
-      return { previous };
+      return { previous, previousNote };
     },
-    onError: (_err, _vars, context) => {
+    onError: (_err, { noteId }, context) => {
       if (context?.previous) {
         queryClient.setQueryData(notesQueryKey, context.previous);
       }
+      if (context?.previousNote) {
+        queryClient.setQueryData(noteQueryKey(noteId), context.previousNote);
+      }
     },
-    onSuccess: (note) => {
-      queryClient.setQueryData<Note[]>(notesQueryKey, (prev) => {
-        if (!prev) return [note];
-        return prev.map((n) => (n.id === note.id ? note : n));
-      });
-    },
+    onSuccess: (note) => cacheNote(queryClient, note),
   });
 }
 
@@ -139,17 +140,17 @@ export function getChildFolders(
 }
 
 /** Direct notes in a folder (does not include subfolder notes). */
-export function notesInFolder(notes: Note[], folderId: FolderId): Note[] {
+export function notesInFolder(notes: NoteSummary[], folderId: FolderId): NoteSummary[] {
   return notes.filter((n) => n.folder_id === folderId);
 }
 
 /** Direct note count only — keeps parent vs subfolder counts predictable. */
-export function folderNoteCount(notes: Note[], folderId: FolderId): number {
+export function folderNoteCount(notes: NoteSummary[], folderId: FolderId): number {
   return notes.filter((n) => n.folder_id === folderId).length;
 }
 
 /** Notes sitting in Inbox (the default landing place for unsorted work). */
-export function inboxUnfiledCount(notes: Note[], folders: Folder[]): number {
+export function inboxUnfiledCount(notes: NoteSummary[], folders: Folder[]): number {
   const inbox = folders.find((f) => f.is_inbox);
   if (!inbox) return 0;
   return folderNoteCount(notes, inbox.id);

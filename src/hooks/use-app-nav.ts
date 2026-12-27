@@ -14,7 +14,7 @@ import {
 import { requestSearchFocus } from "@/lib/search-focus";
 import { notesQueryKey } from "@/hooks/use-notes";
 import { useUiStore } from "@/store/ui";
-import type { Note } from "@/types";
+import type { NoteSummary } from "@/types";
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -74,7 +74,7 @@ export function useAppNav() {
     if (!scope) {
       const noteId = parseNoteIdFromPath(pathname);
       if (noteId) {
-        const notes = queryClient.getQueryData<Note[]>(notesQueryKey);
+        const notes = queryClient.getQueryData<NoteSummary[]>(notesQueryKey);
         const note = notes?.find((n) => n.id === noteId);
         scope = note?.folder_id ?? null;
       }

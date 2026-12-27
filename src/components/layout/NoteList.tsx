@@ -1,15 +1,15 @@
 "use client";
 
 import { NoteListItem } from "@/components/layout/NoteListItem";
-import type { Note } from "@/types";
+import type { NoteSummary } from "@/types";
 import { cn } from "@/lib/utils";
 
 type NoteListProps = {
-  notes: Note[];
+  notes: NoteSummary[];
   selectedId: string | null;
   onSelect: (id: string) => void;
-  getMeta?: (note: Note) => string | null | undefined;
-  onMetaClick?: (note: Note) => void;
+  getMeta?: (note: NoteSummary) => string | null | undefined;
+  onMetaClick?: (note: NoteSummary) => void;
   className?: string;
 };
 
@@ -27,7 +27,11 @@ export function NoteList({
   return (
     <ul className={cn("flex flex-col", className)}>
       {notes.map((note, index) => (
-        <li key={note.id}>
+        <li
+          key={note.id}
+          // Skip layout and paint for rows that are off screen
+          className="[contain-intrinsic-size:auto_88px] [content-visibility:auto]"
+        >
           {index > 0 ? (
             <div
               className="ml-[1rem] border-t border-border-subtle md:ml-5"
