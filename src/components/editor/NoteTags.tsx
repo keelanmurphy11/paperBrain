@@ -160,7 +160,7 @@ export function NoteTags({ noteId }: NoteTagsProps) {
 
   return (
     <div className="mt-2">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex min-h-8 flex-wrap items-center gap-1.5">
         {noteTags.map((tag) => (
           <span
             key={tag.id}

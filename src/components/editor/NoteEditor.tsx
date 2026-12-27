@@ -3,6 +3,7 @@
 import { Download, Trash2 } from "lucide-react";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -256,7 +257,8 @@ function NoteEditorInner({
     recordEdit({ title: value });
   }
 
-  useEffect(() => {
+  // Before paint, or a long title would push the note down once it is shown
+  useLayoutEffect(() => {
     const el = titleRef.current;
     if (!el) return;
     el.style.height = "auto";
