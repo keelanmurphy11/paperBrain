@@ -58,15 +58,14 @@ export function NoteEditorSkeleton({ className }: { className?: string }) {
       aria-label="Loading note"
     >
       <div className="flex shrink-0 items-center justify-between gap-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:px-4 md:pt-3">
-        <div className="h-8 w-16 animate-pulse rounded-md bg-border-subtle md:hidden" />
-        <div className="ml-auto flex gap-2 pr-1">
-          <div className="h-4 w-12 animate-pulse rounded bg-border-subtle" />
-          <div className="size-8 animate-pulse rounded-md bg-border-subtle" />
-        </div>
+        <div className="h-11 w-16 md:hidden" />
+        <div className="ml-auto h-11" />
       </div>
-      <div className="mx-auto w-full max-w-editor px-4 pb-24 pt-6 md:px-12 md:pt-14">
-        <div className="h-8 w-3/5 max-w-sm animate-pulse rounded bg-border-subtle" />
-        <div className="mt-6 space-y-3">
+      <div className="mx-auto w-full max-w-editor px-4 pb-24 pt-4 md:px-12 md:pt-8">
+        {/* Same places as the breadcrumb, title and text of a loaded note */}
+        <div className="mt-1.5 h-3 w-20 animate-pulse rounded bg-border-subtle" />
+        <div className="mt-4 h-8 w-3/5 max-w-sm animate-pulse rounded bg-border-subtle" />
+        <div className="mt-32 space-y-3">
           <div className="h-3.5 w-full animate-pulse rounded bg-border-subtle" />
           <div className="h-3.5 w-11/12 animate-pulse rounded bg-border-subtle" />
           <div className="h-3.5 w-4/5 animate-pulse rounded bg-border-subtle" />
