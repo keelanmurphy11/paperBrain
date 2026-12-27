@@ -120,7 +120,7 @@ async function readMeaning(request: IncomingMessage) {
     return embedding ? [{ id, embedding }] : [];
   });
   await rpc("save_passage_meanings", { readings });
-  return { read: readings.length, more: false };
+  return { read: readings.length, more: passages.length === 50 };
 }
 
 function forwardToRest(request: IncomingMessage, response: ServerResponse) {
