@@ -48,10 +48,11 @@ Migrations live in `supabase/migrations/`:
 10. `20261227171151_podcast_jobs.sql` — jobs for summarising sources
 11. `20261227171305_smart_search.sql` — `find_notes`, the search index and passage tables
 12. `20261227172657_search_possible.sql` — `find_notes` also offers notes that use another word for the subject
+13. `20261227181223_note_review.sql` — reviewed AI notes, what a note said before Simplify, and the review list
 
 On a database that already holds notes, run `supabase/backup/before_improvements.sql` once before migration 8. It copies every notes table into a separate schema and prints the live and copied counts, which must match.
 
-On the live project the backup and migrations 8 to 11 were applied on 2026-12-27. Migration 7 has not been applied there, so `notes.template_type` still exists. Check `npx supabase db push --dry-run` before pushing, because a push may drop that column.
+On the live project the backup and migrations 8 to 13 were applied on 2026-12-27. Migration 7 has not been applied there, so `notes.template_type` still exists. Check `npx supabase db push --dry-run` before pushing, because a push may drop that column.
 
 Rules for new migrations: only add things, apply them before merging code that needs them, and keep search indexes and job progress in their own tables, because any update to a `notes` row changes its "last edited" time.
 
@@ -121,6 +122,12 @@ Gemini, Apple Podcasts and Spotify are played by `e2e/fake-web.mjs`, which is lo
 1. Recordings: `src/lib/podcast/find.ts` works out which episode a link, name or number means. If there is any doubt, the app asks. Apple often refuses servers, so the browser asks Apple when that happens (`withAppleRelay`). Studies and articles: `page.ts` reads the whole page or PDF, and refuses paywalls, previews and abstracts.
 2. A row in `podcast_jobs` records the request. `src/lib/podcast/run-job.ts` works through it in small saved steps, so it survives Vercel's 5 minute limit and the app being closed. Only the source and the focus go to Gemini, never the rest of the note.
 3. The finished result waits in the job row until the app is open. `add-to-note.ts` then adds it through the same saver as typing, so nothing written in the meantime is lost.
+
+## Review and Simplify
+
+- **To review** lists notes the AI wrote or added to since you last marked them reviewed. A note counts when it has a source with a `source_type`, which only the AI sets.
+- **Simplify** (on any note) asks Gemini for a shorter version and shows it beside the original. Nothing is sent until you press the button in that window, and nothing changes until you choose it. Only the words are sent: not images, sources or link addresses. The original is stored in `note_simplifications` before the note changes, so **Undo** also works later and on another device.
+- Simplify only uses the backup model, so it never spends the main model's daily requests that podcasts need, and asks Google not to store the request.
 
 ## Keyboard shortcuts
 

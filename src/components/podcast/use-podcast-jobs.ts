@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toReviewQueryKey } from "@/hooks/use-review";
 import { sourcesQueryKey } from "@/hooks/use-sources";
 import { noteTagsQueryKey, tagsQueryKey } from "@/hooks/use-tags";
 import { addToNote } from "@/lib/podcast/add-to-note";
@@ -70,6 +71,7 @@ export function PodcastJobWatcher() {
             void queryClient.invalidateQueries({ queryKey: noteTagsQueryKey(noteId) });
             void queryClient.invalidateQueries({ queryKey: tagsQueryKey() });
             void queryClient.invalidateQueries({ queryKey: podcastJobsQueryKey });
+            void queryClient.invalidateQueries({ queryKey: toReviewQueryKey });
           })
           .catch((error) => console.error("Couldn’t add the notes yet", error))
           .finally(() => adding.current.delete(job.id));

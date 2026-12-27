@@ -49,6 +49,9 @@ test("a podcast goes into the note, under what was already written", async ({ pa
   await expect(page.getByPlaceholder("Untitled")).toHaveValue("My strength reading");
   await expect(page.getByText("strength", { exact: true }).filter({ visible: true }).first()).toBeVisible();
 
+  // The note now waits to be reviewed.
+  await expect(page.getByText("New AI notes")).toBeVisible();
+
   await page.reload();
   await expect(editor(page)).toContainText("My own words and more");
   await expect(heading(page, "Weekly sets")).toHaveCount(1);

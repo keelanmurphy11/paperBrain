@@ -16,6 +16,8 @@ import { InsertImageButton } from "@/components/editor/InsertImageButton";
 import { NoteFolderBreadcrumb } from "@/components/editor/NoteFolderBreadcrumb";
 import { NoteTags } from "@/components/editor/NoteTags";
 import { RichTextEditor } from "@/components/editor/RichTextEditor";
+import { NoteReviewBar } from "@/components/review/NoteReviewBar";
+import { SimplifyNote } from "@/components/review/SimplifyNote";
 import { MobileBackHeader } from "@/components/layout/MobileBackHeader";
 import { useAppNav } from "@/hooks/use-app-nav";
 import { useFolders } from "@/hooks/use-folders";
@@ -363,6 +365,7 @@ function NoteEditorInner({
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-editor px-4 pb-24 pt-4 md:px-12 md:pt-8">
+          <NoteReviewBar noteId={note.id} />
           <NoteFolderBreadcrumb
             noteId={note.id}
             folderId={note.folder_id}
@@ -399,6 +402,11 @@ function NoteEditorInner({
                 }
                 await upload(files);
               }}
+            />
+            <SimplifyNote
+              note={note}
+              title={title}
+              editor={editorReady && editable ? editorRef.current : null}
             />
           </div>
 

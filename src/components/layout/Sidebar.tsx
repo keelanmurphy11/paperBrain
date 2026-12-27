@@ -13,7 +13,8 @@ import {
   useMoveNoteToFolder,
 } from "@/hooks/use-folders";
 import { useNotes } from "@/hooks/use-notes";
-import { folderPath, HOME_PATH } from "@/lib/navigation";
+import { useToReview } from "@/hooks/use-review";
+import { folderPath, HOME_PATH, REVIEW_PATH } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { toast } from "@/store/toast";
 import { useUiStore } from "@/store/ui";
@@ -47,6 +48,7 @@ export function Sidebar({
   const notes = notesProp ?? queriedNotes;
   const { data: folders = [] } = useFolders();
   const moveNote = useMoveNoteToFolder();
+  const { data: toReview = [] } = useToReview();
 
   const setMobileHomePane = useUiStore((s) => s.setMobileHomePane);
   const setLastFolderId = useUiStore((s) => s.setLastFolderId);
@@ -113,6 +115,15 @@ export function Sidebar({
       <SidebarSearch>
         <nav aria-label="Notes navigation">
           <ul className="flex flex-col gap-0.5 px-2 pt-1">
+            <li>
+              <SidebarNavItem
+                href={REVIEW_PATH}
+                label="To review"
+                count={toReview.length}
+                active={pathname.startsWith(REVIEW_PATH)}
+              />
+            </li>
+
             <li>
               <SidebarNavItem
                 href={HOME_PATH}
