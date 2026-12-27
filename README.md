@@ -48,10 +48,11 @@ Migrations live in `supabase/migrations/`:
 10. `20261227171151_podcast_jobs.sql` — podcast jobs, and the function that saves a finished podcast note
 11. `20261227171305_smart_search.sql` — `find_notes`, the search index and passage tables
 12. `20261227172657_search_possible.sql` — `find_notes` also offers notes that use another word for the subject
+13. `20261227181223_note_review.sql` — reviewed AI notes, what a note said before Simplify, and the review list
 
 On a database that already holds notes, run `supabase/backup/before_improvements.sql` once before migration 8. It copies every notes table into a separate schema and prints the live and copied counts, which must match.
 
-On the live project the backup and migrations 8 to 11 were applied on 2026-12-27. Migration 7 has not been applied there, so `notes.template_type` still exists. Check `npx supabase db push --dry-run` before pushing, because a push may drop that column.
+On the live project the backup and migrations 8 to 13 were applied on 2026-12-27. Migration 7 has not been applied there, so `notes.template_type` still exists. Check `npx supabase db push --dry-run` before pushing, because a push may drop that column.
 
 Rules for new migrations: only add things, apply them before merging code that needs them, and keep search indexes and job progress in their own tables, because any update to a `notes` row changes its "last edited" time.
 
