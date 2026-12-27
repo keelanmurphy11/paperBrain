@@ -217,7 +217,7 @@ export function AppShell({ children }: AppShellProps) {
 
       <div
         className={cn(
-          "min-w-0 flex-1",
+          "min-w-0 flex-1 bg-surface",
           isMobileFolderList ? "hidden md:flex" : "flex"
         )}
       >
