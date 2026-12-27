@@ -50,6 +50,11 @@ describe("find_notes on the sample notes", () => {
     }
   );
 
+  it("offers notes that use another word for the subject", async () => {
+    const found = await findNotes(db, owner, keys, "death");
+    expect(found.find((note) => note.key === "famine")).toMatchObject({ possible: true });
+  });
+
   it("shows the passage of a long note that matched", async () => {
     const [first] = await findNotes(db, owner, keys, "cholesterol");
     expect(first).toMatchObject({ key: "longevity", via: ["content"] });
