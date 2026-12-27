@@ -40,12 +40,24 @@ export type Folder = {
   created_at: string;
 };
 
+export type SourceType = "podcast" | "video" | "article" | "book" | "other";
+
 export type Source = {
   id: SourceId;
   note_id: NoteId;
   url: string;
   title: string | null;
   created_at: string;
+  /*
+   * Added by 20261227180000_source_details.sql. Optional because the app must
+   * keep working against a database that doesn't have these columns yet.
+   */
+  source_type?: SourceType | null;
+  show_name?: string | null;
+  episode_title?: string | null;
+  guests?: string[];
+  /** YYYY-MM-DD */
+  published_on?: string | null;
 };
 
 export type Tag = {

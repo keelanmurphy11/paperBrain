@@ -1,9 +1,10 @@
 import { NotePageClient } from "@/components/editor/NotePageClient";
 
 type NotePageProps = {
-  params: { noteId: string };
+  params: Promise<{ noteId: string }>;
 };
 
-export default function NotePage({ params }: NotePageProps) {
-  return <NotePageClient noteId={params.noteId} />;
+export default async function NotePage({ params }: NotePageProps) {
+  const { noteId } = await params;
+  return <NotePageClient noteId={noteId} />;
 }
