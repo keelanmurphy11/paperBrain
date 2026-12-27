@@ -2,12 +2,12 @@
 
 import { Folder as FolderIcon } from "lucide-react";
 import { folderNoteCount } from "@/hooks/use-folders";
-import type { Folder, Note } from "@/types";
+import type { Folder, NoteSummary } from "@/types";
 import { cn } from "@/lib/utils";
 
 type SubfolderSectionProps = {
   subfolders: Folder[];
-  notes: Note[];
+  notes: NoteSummary[];
   onSelect: (folderId: string) => void;
   className?: string;
 };

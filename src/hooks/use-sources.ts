@@ -7,7 +7,6 @@ import {
 } from "@tanstack/react-query";
 import {
   createSource,
-  deleteSource,
   fetchSourcesForNote,
   type CreateSourcePayload,
 } from "@/lib/sources-api";
@@ -22,6 +21,8 @@ export function useNoteSources(noteId: string | undefined) {
     queryKey: sourcesQueryKey(noteId ?? ""),
     queryFn: () => fetchSourcesForNote(noteId!),
     enabled: Boolean(noteId),
+    // A stale list could put a source removed on another device back in the note
+    refetchOnMount: "always",
   });
 }
 
@@ -37,19 +38,6 @@ export function useCreateSource(noteId: string) {
         if (prev.some((s) => s.id === source.id)) return prev;
         return [...prev, source];
       });
-    },
-  });
-}
-
-export function useDeleteSource(noteId: string) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: deleteSource,
-    onSuccess: (_data, id) => {
-      queryClient.setQueryData<Source[]>(sourcesQueryKey(noteId), (prev) =>
-        (prev ?? []).filter((s) => s.id !== id)
-      );
     },
   });
 }
