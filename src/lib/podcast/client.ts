@@ -1,6 +1,10 @@
 import {
+  appleItemSchema,
   JOB_COLUMNS,
+  type AppleAnswers,
+  type AppleItem,
   type FindResult,
+  type NeedsApple,
   type NewJob,
   type PodcastJob,
 } from "@/lib/podcast/types";
@@ -21,8 +25,40 @@ export async function removeJob(id: string): Promise<void> {
   if (error) throw error;
 }
 
-export const findEpisode = (query: string) =>
-  post<FindResult>("/api/podcast/find", { query });
+/** Work out the episode, asking Apple from here when Apple refuses the server. */
+export async function findEpisode(query: string): Promise<FindResult> {
+  const apple: AppleAnswers = {};
+  for (let round = 0; round < 8; round++) {
+    const result = await post<FindResult | NeedsApple>("/api/podcast/find", { query, apple });
+    if (!("askApple" in result)) return result;
+    await Promise.all(
+      result.askApple.map(async (url) => {
+        apple[url] = await askApple(url);
+      })
+    );
+  }
+  throw new Error("Couldn’t find the episode. Try again, or paste a YouTube link.");
+}
+
+async function askApple(url: string): Promise<AppleItem[] | null> {
+  if (!url.startsWith("https://itunes.apple.com/")) return null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) {
+        const { results = [] } = (await response.json()) as { results?: unknown[] };
+        return results.flatMap((item) => {
+          const { data } = appleItemSchema.safeParse(item);
+          return data ? [{ ...data, description: data.description?.slice(0, 1500) }] : [];
+        });
+      }
+    } catch {
+      // Tried again below.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 700 * attempt));
+  }
+  return null;
+}
 
 export async function startJob(job: NewJob): Promise<PodcastJob> {
   // The server carries on with this sign-in after the app is closed, so give it

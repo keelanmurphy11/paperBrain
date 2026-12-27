@@ -89,3 +89,25 @@ test("a failure says what to do, and the entry can be removed", async ({ page })
   await page.getByRole("button", { name: "Remove from list: Silent" }).click();
   await expect(page.getByText("Silent")).toHaveCount(0);
 });
+
+test("the browser asks Apple when Apple refuses the server", async ({ page }) => {
+  await page.route("https://itunes.apple.com/**", (route) =>
+    route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: {
+        results: ["one", "two"].map((name, index) => ({
+          wrapperType: "podcastEpisode",
+          trackId: index + 1,
+          trackName: `Refused ${name}`,
+          trackViewUrl: "https://podcasts.apple.com/x",
+          episodeUrl: "https://cdn.example.com/x.mp3",
+        })),
+      },
+    })
+  );
+  await page.getByLabel("Podcast episode").fill("refused");
+  await makeNotes(page);
+  await expect(
+    page.getByRole("group", { name: "Which episode?" }).getByRole("button")
+  ).toHaveCount(2);
+});

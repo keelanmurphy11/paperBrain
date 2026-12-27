@@ -33,6 +33,15 @@ export function coverage(part: string, whole: string): number {
   return [...wanted].filter((word) => present.has(word)).length / wanted.size;
 }
 
+/** How well a request names a show. "Diary of a CEO" is "The Diary Of A CEO with Steven Bartlett". */
+export function showScore(request: string, show: string): number {
+  const plain = (text: string) =>
+    ` ${text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ")} `.replace(/^ the /, " ");
+  const wanted = plain(request);
+  const phrase = wanted.trim() && plain(show).startsWith(wanted) ? 0.95 : 0;
+  return Math.max(phrase, similarity(request, show));
+}
+
 export type Asked = {
   /** The text without the episode number and filler. */
   text: string;

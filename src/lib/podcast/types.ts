@@ -32,6 +32,29 @@ export type FindResult = {
   message?: string;
 };
 
+/** The fields the app uses from Apple's podcast directory. */
+export const appleItemSchema = z.object({
+  wrapperType: z.string().optional(),
+  kind: z.string().optional(),
+  trackId: z.number().optional(),
+  trackName: z.string().optional(),
+  collectionId: z.number().optional(),
+  collectionName: z.string().optional(),
+  feedUrl: z.string().optional(),
+  trackViewUrl: z.string().optional(),
+  episodeUrl: z.string().optional(),
+  trackTimeMillis: z.number().optional(),
+  releaseDate: z.string().optional(),
+  description: z.string().optional(),
+});
+export type AppleItem = z.infer<typeof appleItemSchema>;
+/** Apple's answers by address. Null when the browser couldn't get one either. */
+export const appleAnswersSchema = z.record(z.string(), z.array(appleItemSchema).nullable());
+export type AppleAnswers = z.infer<typeof appleAnswersSchema>;
+
+/** Apple refused the server, so the browser should ask these addresses. */
+export type NeedsApple = { askApple: string[] };
+
 export const DETAILS = ["short", "medium", "detailed"] as const;
 export type Detail = (typeof DETAILS)[number];
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseFeed, readDuration } from "@/lib/podcast/feed";
 import { findUrl, readLink } from "@/lib/podcast/links";
-import { coverage, readRequest, similarity, titleHasNumber } from "@/lib/podcast/match";
+import { coverage, readRequest, showScore, similarity, titleHasNumber } from "@/lib/podcast/match";
 import { showFromSpotifyPage } from "@/lib/podcast/find";
 import { audioType } from "@/lib/podcast/transfer";
 import { isSameEpisode, readIsoDuration } from "@/lib/podcast/youtube";
@@ -68,6 +68,11 @@ describe("reading a typed request", () => {
     expect(titleHasNumber("Sleep | Ep. 012", 12)).toBe(true);
     expect(titleHasNumber("#123: Sleep", 12)).toBe(false);
     expect(titleHasNumber("5 ways to sleep in 12 days", 12)).toBe(false);
+  });
+
+  it("recognises a show by the start of its full name", () => {
+    const full = showScore("diary of a ceo", "The Diary Of A CEO with Steven Bartlett");
+    expect(full).toBeGreaterThan(showScore("diary of a ceo", "The Diary of a Praying CEO Podcast") + 0.1);
   });
 
   it("compares names whatever their case, accents and punctuation", () => {

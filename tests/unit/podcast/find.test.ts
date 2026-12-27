@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { withAppleRelay } from "@/lib/podcast/apple";
 import { findEpisode } from "@/lib/podcast/find";
 
 /** Hosts this app may ask, answered from memory. Anything else fails the test. */
@@ -9,6 +10,7 @@ const FEED = "https://feeds.example/strength";
 const apple = (id: number, title: string, extra = {}) => ({
   wrapperType: "podcastEpisode",
   trackId: id,
+  collectionId: 9,
   trackName: title,
   collectionName: "Strength Lab",
   feedUrl: FEED,
@@ -18,7 +20,7 @@ const apple = (id: number, title: string, extra = {}) => ({
   releaseDate: "2026-01-05T08:00:00Z",
   ...extra,
 });
-const show = { kind: "podcast", collectionName: "Strength Lab", feedUrl: FEED };
+const show = { kind: "podcast", collectionId: 9, collectionName: "Strength Lab", feedUrl: FEED };
 const item = (title: string, day: number, number?: number) =>
   `<item><title>${title}</title><pubDate>${day} Jan 2026 08:00:00 GMT</pubDate>
    ${number ? `<itunes:episode>${number}</itunes:episode>` : ""}
@@ -62,6 +64,25 @@ describe("finding an episode", () => {
     on(FEED, feed);
     const found = await findEpisode("latest episode of strength lab");
     expect(found).toMatchObject({ certain: true, episodes: [{ title: "Building Muscle" }] });
+  });
+
+  it("uses Apple's list when the show's feed is down", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    on("lookup?id=9", { results: [show, apple(7, "#123: Grip"), apple(8, "#122: Sleep")] });
+    noEpisodes();
+    on("entity=podcast", { results: [show] });
+    on(FEED, 500);
+    const found = await findEpisode("Strength Lab 123");
+    expect(found).toMatchObject({ certain: true, episodes: [{ title: "#123: Grip" }] });
+  });
+
+  it("says when the number isn't there", async () => {
+    noEpisodes();
+    on("entity=podcast", { results: [show] });
+    on(FEED, feed);
+    const found = await findEpisode("Strength Lab 999");
+    expect(found.certain).toBe(false);
+    expect(found.message).toMatch(/number 999/);
   });
 
   it("asks instead of guessing when the number belongs to a loosely matching show", async () => {
@@ -153,6 +174,31 @@ describe("finding an episode", () => {
   it("explains a private video", async () => {
     on("youtube.com/oembed", 401);
     await expect(findEpisode("https://youtu.be/dQw4w9WgXcQ")).rejects.toThrow(/private/);
+  });
+
+  it("lets the browser ask Apple when Apple refuses the server", async () => {
+    on("itunes.apple.com", 403);
+    on(FEED, feed);
+    const answers: Record<string, object[] | null> = {};
+    let result = await withAppleRelay(answers, () => findEpisode("Strength Lab 123"));
+    for (let round = 0; "askApple" in result && round < 5; round++) {
+      for (const url of result.askApple) answers[url] = url.includes("entity=podcast&") ? [show] : [];
+      result = await withAppleRelay(answers, () => findEpisode("Strength Lab 123"));
+    }
+    expect(result).toMatchObject({ certain: true, episodes: [{ title: "Building Muscle" }] });
+  });
+
+  it("says so when Apple refuses the browser as well", async () => {
+    on("itunes.apple.com", 403);
+    const answers: Record<string, null> = {};
+    const ask = async () => {
+      for (let round = 0; round < 5; round++) {
+        const result = await withAppleRelay(answers, () => findEpisode("Strength Lab 123"));
+        if (!("askApple" in result)) return result;
+        for (const url of result.askApple) answers[url] = null;
+      }
+    };
+    await expect(ask()).rejects.toThrow(/isn’t answering/);
   });
 
   it("never follows a link to a private address", async () => {

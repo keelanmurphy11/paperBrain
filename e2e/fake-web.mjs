@@ -17,6 +17,7 @@ const episodes = [
 ].map(({ id, title, show, minutes }) => ({
   wrapperType: "podcastEpisode",
   trackId: id,
+  collectionId: 9,
   trackName: title,
   collectionName: show,
   trackViewUrl: `https://podcasts.apple.com/us/podcast/x/id9?i=${id}`,
@@ -47,6 +48,8 @@ function notesFor(request) {
 async function answer(url, init) {
   if (url.hostname === "itunes.apple.com") {
     const term = (url.searchParams.get("term") ?? "").toLowerCase();
+    // Apple often refuses servers. The browser is then asked to try.
+    if (term.includes("refused")) return new Response(null, { status: 403 });
     const found =
       url.searchParams.get("entity") === "podcastEpisode"
         ? episodes.filter(({ trackName }) => term.split(" ").some((word) => trackName.toLowerCase().includes(word)))

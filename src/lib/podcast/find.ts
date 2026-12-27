@@ -5,9 +5,9 @@ import {
   type AppleEpisode,
   type Show,
 } from "@/lib/podcast/apple";
-import { readFeed, type FeedEpisode } from "@/lib/podcast/feed";
+import { readFeed } from "@/lib/podcast/feed";
 import { findUrl, readLink, type Link } from "@/lib/podcast/links";
-import { coverage, readRequest, similarity, titleHasNumber } from "@/lib/podcast/match";
+import { coverage, readRequest, showScore, similarity, titleHasNumber } from "@/lib/podcast/match";
 import { fetchText, safeFetch } from "@/lib/podcast/safe-fetch";
 import { episodeSchema, PodcastError, type Episode, type FindResult } from "@/lib/podcast/types";
 import { canSearchYoutube, readVideo, searchYoutube } from "@/lib/podcast/youtube";
@@ -83,7 +83,7 @@ async function fromYoutube(videoId: string): Promise<FindResult> {
 async function fromApple(link: Extract<Link, { site: "apple" }>): Promise<FindResult> {
   const { show, episodes } = await lookUpShow(link.showId, link.country);
   if (!link.episodeId) {
-    const latest = episodes.length || !show ? episodes : await readFeed(show.feedUrl);
+    const latest = episodes.length || !show ? episodes : await readShow(show);
     return choices(
       latest.slice(0, MAX_CHOICES),
       "That link is for the whole show. Pick an episode, or type the show with an episode name or number."
@@ -92,7 +92,7 @@ async function fromApple(link: Extract<Link, { site: "apple" }>): Promise<FindRe
   const exact = episodes.find((episode) => episode.id === link.episodeId);
   if (exact) return certain(exact);
   // Older than the newest 200: the show's feed has it, matched by name.
-  const older = show ? await readFeed(show.feedUrl) : [];
+  const older = show ? await readShow(show) : [];
   const best = rank(older, (episode) => similarity(link.slug, episode.title));
   return decide(best, SAME_TITLE);
 }
@@ -179,7 +179,7 @@ async function findTwin(title: string, show: string | null): Promise<Episode | n
   let best = rank(found, fits);
   if (show && !(best[0]?.score >= SAME_TITLE)) {
     const shows = (await searchShows(show)).filter((item) => similarity(show, item.name) >= 0.6);
-    best = rank(await readFeeds(shows.slice(0, 2)), fits);
+    best = rank(await readShows(shows.slice(0, 2)), fits);
   }
   const [first, second] = best;
   if (!first || first.score < SAME_TITLE) return null;
@@ -207,30 +207,42 @@ async function fromWords(input: string): Promise<FindResult> {
     searchEpisodes(input.trim()),
   ]);
 
+  const nearest = nearestShows(asked.text, shows, episodes);
   if (asked.number !== null || asked.latest) {
-    const named = nearestShows(asked.text, shows, episodes).slice(0, 3);
     const lists = await Promise.all(
-      named.map(async ({ show, score }) => {
-        const feed = await readFeed(show.feedUrl).catch(() => []);
-        const hits = asked.latest ? newest(feed) : withNumber(feed, asked.number!);
+      nearest.slice(0, 3).map(async ({ show, score }) => {
+        const all = await readShow(show);
+        const hits = asked.latest ? newest(all) : withNumber(all, asked.number!);
         return hits.map((episode) => ({ episode, score }));
       })
     );
     const hits = lists.flat().sort((a, b) => b.score - a.score);
-    if (hits.length) return decide(hits, 0.99);
+    if (hits.length) return decide(hits, 0.9);
   }
 
-  // The show's name is often in the request, so look through its whole feed too.
-  const mentioned = nearestShows(asked.text, shows, episodes)
-    .filter(({ show }) => coverage(show.name, input) >= 0.99)
-    .slice(0, 2);
-  const all: Episode[] = [...episodes, ...(await readFeeds(mentioned.map(({ show }) => show)))];
+  // The show's name is often in the request, so look through all its episodes too.
+  const named = (name: string | null) => coverage(name ?? "", input) >= 0.99;
+  const mentioned = nearest.filter(({ show }) => named(show.name)).slice(0, 2);
+  const all: Episode[] = [...episodes, ...(await readShows(mentioned.map(({ show }) => show)))];
   const best = rank(all, (episode) => {
-    const whole = coverage(input, `${episode.show ?? ""} ${episode.title}`);
-    // Words in the description count a little: guests are often named only there.
-    return whole + 0.2 * coverage(input, `${episode.show ?? ""} ${episode.title} ${episode.description ?? ""}`);
+    const heading = `${episode.show ?? ""} ${episode.title}`;
+    return (
+      coverage(input, heading) +
+      // Words in the description count a little: guests are often named only there.
+      0.2 * coverage(input, `${heading} ${episode.description ?? ""}`) +
+      // "acquired costco" means the show Acquired, not Acquired Tastings.
+      (named(episode.show) ? 0.2 : 0)
+    );
   }).filter(({ score }) => score >= 0.6);
-  if (best.length) return decide(best, 1.19);
+  if (best.length) {
+    const found = decide(best, 1.19);
+    if (asked.number === null) return found;
+    // The number itself wasn't found, so nothing here can be taken as certain.
+    return choices(
+      episodesOf(best),
+      `Couldn’t find number ${asked.number}. These are the closest. A link will find it for certain.`
+    );
+  }
 
   const videos = await searchYoutube(input).catch(() => []);
   if (videos.length) return choices(videos.slice(0, MAX_CHOICES));
@@ -246,29 +258,40 @@ async function fromWords(input: string): Promise<FindResult> {
 function nearestShows(text: string, shows: Show[], episodes: AppleEpisode[]) {
   const all = new Map<string, Show>();
   for (const show of shows) all.set(show.feedUrl, show);
-  for (const { feedUrl, show } of episodes) {
-    if (feedUrl && show && !all.has(feedUrl)) all.set(feedUrl, { name: show, feedUrl });
+  for (const { feedUrl, show, showId } of episodes) {
+    if (feedUrl && show && showId && !all.has(feedUrl)) {
+      all.set(feedUrl, { id: showId, name: show, feedUrl });
+    }
   }
   return [...all.values()]
-    .map((show) => ({ show, score: similarity(text, show.name) }))
+    .map((show) => ({ show, score: showScore(text, show.name) }))
     .filter(({ score }) => score >= 0.3)
     .sort((a, b) => b.score - a.score);
 }
 
-function newest(feed: FeedEpisode[]): FeedEpisode[] {
+function newest(feed: Episode[]): Episode[] {
   return [...feed]
     .sort((a, b) => (b.publishedOn ?? "").localeCompare(a.publishedOn ?? ""))
     .slice(0, 1);
 }
 
-function withNumber(feed: FeedEpisode[], number: number): FeedEpisode[] {
+function withNumber(feed: Episode[], number: number): Episode[] {
   const inTitle = feed.filter((episode) => titleHasNumber(episode.title, number));
-  return inTitle.length ? inTitle : feed.filter((episode) => episode.number === number);
+  return inTitle.length ? inTitle : feed.filter((episode) => (episode as { number?: number | null }).number === number);
 }
 
-async function readFeeds(shows: Show[]): Promise<FeedEpisode[]> {
-  const feeds = await Promise.all(shows.map((show) => readFeed(show.feedUrl).catch(() => [])));
-  return feeds.flat();
+async function readShows(shows: Show[]): Promise<Episode[]> {
+  return (await Promise.all(shows.map(readShow))).flat();
+}
+
+/** All episodes from the show's feed, or the newest 200 from Apple if that fails. */
+async function readShow(show: Show): Promise<Episode[]> {
+  try {
+    return await readFeed(show.feedUrl);
+  } catch (error) {
+    console.error(`Couldn’t read the feed of ${show.name}`, error);
+    return (await lookUpShow(show.id).catch(() => null))?.episodes ?? [];
+  }
 }
 
 /** Best first, with the same episode from two places listed once. */
@@ -290,7 +313,11 @@ function decide(ranked: Scored[], enough: number): FindResult {
   if (first.score >= enough && (!second || first.score - second.score >= 0.1)) {
     return certain(first.episode);
   }
-  return choices(ranked.slice(0, MAX_CHOICES).map(({ episode }) => episode));
+  return choices(episodesOf(ranked));
+}
+
+function episodesOf(ranked: Scored[]): Episode[] {
+  return ranked.slice(0, MAX_CHOICES).map(({ episode }) => episode);
 }
 
 function closeInLength(a: Episode, b: Episode): boolean {
