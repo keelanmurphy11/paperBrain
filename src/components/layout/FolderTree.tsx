@@ -33,10 +33,10 @@ import { folderPath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { toast } from "@/store/toast";
 import { useUiStore } from "@/store/ui";
-import type { Folder, FolderId, Note } from "@/types";
+import type { Folder, FolderId, NoteSummary } from "@/types";
 
 type FolderTreeProps = {
-  notes: Note[];
+  notes: NoteSummary[];
   onNewNoteInFolder: (folderId: FolderId) => void;
   isLoading?: boolean;
   isError?: boolean;
@@ -351,7 +351,7 @@ function FolderNode({
 }: {
   folder: Folder;
   folders: Folder[];
-  notes: Note[];
+  notes: NoteSummary[];
   depth: number;
   expanded: Record<string, boolean>;
   renamingId: FolderId | null;

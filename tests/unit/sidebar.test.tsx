@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
 }));
 vi.mock("@/lib/folders-api", () => ({ fetchFolders: async () => [] }));
-vi.mock("@/lib/notes-api", () => ({ fetchNotes: async () => [] }));
+vi.mock("@/lib/notes-api", () => ({ fetchNoteList: async () => [] }));
 
 const original = features.podcastAgent;
 afterEach(() => {

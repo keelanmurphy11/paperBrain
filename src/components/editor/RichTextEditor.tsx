@@ -3,6 +3,7 @@
 import type { Editor, JSONContent } from "@tiptap/react";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
+import { Fragment, Slice, type Node as DocNode } from "@tiptap/pm/model";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useCallback, useEffect, useRef } from "react";
@@ -18,7 +19,7 @@ import {
 } from "@/components/editor/extensions/source-block";
 import { NoteLink } from "@/components/editor/extensions/note-link";
 import { imageFilesFromDataTransfer } from "@/lib/note-images-api";
-import { deleteSource } from "@/lib/sources-api";
+import type { KnownSource } from "@/lib/sources-api";
 import { sourcesQueryKey } from "@/hooks/use-sources";
 import { EMPTY_DOC, isTipTapDoc } from "@/lib/notes";
 import { toast } from "@/store/toast";
@@ -31,11 +32,38 @@ type RichTextEditorProps = {
   sources: Source[];
   sourcesReady?: boolean;
   editable?: boolean;
-  onUpdate: (content: TipTapDoc, plainText: string) => void;
+  /** `sources` are all the sources shown so far, including removed ones. */
+  onUpdate: (
+    content: TipTapDoc,
+    plainText: string,
+    sources: KnownSource[]
+  ) => void;
   onReady?: (editor: Editor) => void;
   /** Expose upload helper to parent insert-image button */
   onUploadReady?: (upload: (files: File[]) => Promise<void>) => void;
 };
+
+/**
+ * A source copied from another note becomes this note's own source. Sharing the
+ * id would let one note delete the other's.
+ */
+function withOwnSources(
+  slice: Slice,
+  isOwn: (sourceId: string) => boolean
+): Slice {
+  function convert(fragment: Fragment): Fragment {
+    const nodes: DocNode[] = [];
+    fragment.forEach((node) => {
+      nodes.push(
+        node.type.name === "sourceBlock" && !isOwn(node.attrs.sourceId)
+          ? node.type.create({ ...node.attrs, sourceId: crypto.randomUUID() })
+          : node.copy(convert(node.content))
+      );
+    });
+    return Fragment.from(nodes);
+  }
+  return new Slice(convert(slice.content), slice.openStart, slice.openEnd);
+}
 
 export function RichTextEditor({
   noteId,
@@ -51,7 +79,7 @@ export function RichTextEditor({
   const onUpdateRef = useRef(onUpdate);
   const onReadyRef = useRef(onReady);
   const noteIdRef = useRef(noteId);
-  const prevSourceIdsRef = useRef<Set<string>>(new Set());
+  const shownSourcesRef = useRef(new Map<string, KnownSource>());
   const hydratedRef = useRef(false);
   const uploadingRef = useRef(false);
   const editorInstanceRef = useRef<Editor | null>(null);
@@ -59,6 +87,29 @@ export function RichTextEditor({
   onUpdateRef.current = onUpdate;
   onReadyRef.current = onReady;
   noteIdRef.current = noteId;
+
+  /** Remember sources with all their details, so undo can bring them back. */
+  const rememberSources = useCallback(
+    (current: Editor) => {
+      const saved = queryClient.getQueryData<Source[]>(sourcesQueryKey(noteId));
+      current.state.doc.descendants((node) => {
+        const id = node.attrs.sourceId;
+        if (node.type.name !== "sourceBlock" || typeof id !== "string") return;
+        const row = saved?.find((source) => source.id === id);
+        if (!row && shownSourcesRef.current.has(id)) return;
+        shownSourcesRef.current.set(
+          id,
+          row ?? {
+            id,
+            note_id: noteId,
+            url: node.attrs.url,
+            title: node.attrs.title,
+          }
+        );
+      });
+    },
+    [noteId, queryClient]
+  );
 
   const uploadImages = useCallback(async (files: File[]) => {
     const current = editorInstanceRef.current;
@@ -91,6 +142,8 @@ export function RichTextEditor({
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2] },
+        // Added below with its own settings
+        link: false,
       }),
       Link.extend({
         excludes: "noteLink",
@@ -119,6 +172,8 @@ export function RichTextEditor({
       attributes: {
         class: "note-editor ProseMirror focus:outline-none",
       },
+      transformPasted: (slice) =>
+        withOwnSources(slice, (id) => shownSourcesRef.current.has(id)),
       handlePaste: (_view, event) => {
         const files = imageFilesFromDataTransfer(event.clipboardData);
         if (files.length === 0) return false;
@@ -137,35 +192,17 @@ export function RichTextEditor({
     },
     onCreate: ({ editor: current }) => {
       editorInstanceRef.current = current;
-      prevSourceIdsRef.current = collectSourceIdsFromDoc(current.state.doc);
+      rememberSources(current);
       onReadyRef.current?.(current);
     },
+    onTransaction: ({ editor: current, transaction }) => {
+      if (transaction.docChanged) rememberSources(current);
+    },
     onUpdate: ({ editor: current }) => {
-      const currentIds = collectSourceIdsFromDoc(current.state.doc);
-      const removed = Array.from(prevSourceIdsRef.current).filter(
-        (id) => !currentIds.has(id)
-      );
-      prevSourceIdsRef.current = currentIds;
-
-      if (removed.length > 0) {
-        void Promise.all(
-          removed.map(async (id) => {
-            try {
-              await deleteSource(id);
-              queryClient.setQueryData<Source[]>(
-                sourcesQueryKey(noteId),
-                (prev) => (prev ?? []).filter((s) => s.id !== id)
-              );
-            } catch {
-              // Ignore — row may already be gone
-            }
-          })
-        );
-      }
-
       onUpdateRef.current(
         current.getJSON() as TipTapDoc,
-        current.getText({ blockSeparator: "\n" })
+        current.getText({ blockSeparator: "\n" }),
+        Array.from(shownSourcesRef.current.values())
       );
     },
   });
@@ -196,10 +233,9 @@ export function RichTextEditor({
     const missing = sources.filter((s) => !existing.has(s.id));
     hydratedRef.current = true;
 
-    if (missing.length === 0) {
-      prevSourceIdsRef.current = existing;
-      return;
-    }
+    // Now that the saved rows are here, take their details
+    rememberSources(editor);
+    if (missing.length === 0) return;
 
     const nodes = missing.map((s) => ({
       type: "sourceBlock",
@@ -214,9 +250,7 @@ export function RichTextEditor({
       .chain()
       .insertContentAt(editor.state.doc.content.size, nodes)
       .run();
-
-    prevSourceIdsRef.current = collectSourceIdsFromDoc(editor.state.doc);
-  }, [editor, sources, sourcesReady]);
+  }, [editor, sources, sourcesReady, rememberSources]);
 
   const openImagePicker = useCallback(() => {
     const input = document.createElement("input");

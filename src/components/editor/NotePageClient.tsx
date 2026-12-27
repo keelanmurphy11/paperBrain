@@ -1,14 +1,18 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { NoteEditor } from "@/components/editor/NoteEditor";
 import { NoteEditorSkeleton } from "@/components/ui/Skeletons";
 import { useAppNav } from "@/hooks/use-app-nav";
-import { useCreateNote, useNotes } from "@/hooks/use-notes";
+import { useCreateNote, useDraftsReady, useNote } from "@/hooks/use-notes";
 import { folderPath, HOME_PATH } from "@/lib/navigation";
+import { getNoteSaver } from "@/lib/note-sync";
 import { toast } from "@/store/toast";
 import { useUiStore } from "@/store/ui";
+
+/** Longest wait for the newest version before editing the one we have. */
+const MAX_CHECK_TIME = 3_000;
 
 type NotePageClientProps = {
   noteId: string;
@@ -17,13 +21,15 @@ type NotePageClientProps = {
 export function NotePageClient({ noteId }: NotePageClientProps) {
   return (
     <Suspense fallback={<NoteEditorSkeleton className="w-full" />}>
-      <NotePageInner noteId={noteId} />
+      <NotePageInner key={noteId} noteId={noteId} />
     </Suspense>
   );
 }
 
 function NotePageInner({ noteId }: NotePageClientProps) {
-  const { data: notes = [], isLoading, isError, error, isFetched } = useNotes();
+  const draftsReady = useDraftsReady();
+  const query = useNote(noteId);
+  const [checkTimedOut, setCheckTimedOut] = useState(false);
   const createNote = useCreateNote();
   const searchParams = useSearchParams();
   const { goBack, openNote, router } = useAppNav();
@@ -32,8 +38,23 @@ function NotePageInner({ noteId }: NotePageClientProps) {
   const setLastFolderId = useUiStore((s) => s.setLastFolderId);
   const setMobileHomePane = useUiStore((s) => s.setMobileHomePane);
 
-  const note = notes.find((n) => n.id === noteId) ?? null;
-  const noteMissing = isFetched && !isLoading && !isError && !note;
+  // Edits still on this device open even if the note itself can't be loaded
+  const draft = draftsReady ? getNoteSaver().pending(noteId) : null;
+  const note = query.data ?? draft?.base ?? null;
+  const noteMissing = draftsReady && query.isSuccess && !note;
+  const loadFailed = !note && query.isError;
+
+  // Typing into an old copy would clash with newer edits, so look first
+  const checking =
+    !draft && !checkTimedOut && query.isFetching && !query.isFetchedAfterMount;
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setCheckTimedOut(true),
+      MAX_CHECK_TIME
+    );
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (note?.folder_id) setLastFolderId(note.folder_id);
@@ -46,12 +67,8 @@ function NotePageInner({ noteId }: NotePageClientProps) {
   }, [searchParams, setFocusTitleOnOpen]);
 
   useEffect(() => {
-    if (!isError) return;
-    toast(
-      error instanceof Error ? error.message : "Couldn’t load notes",
-      "error"
-    );
-  }, [isError, error]);
+    if (loadFailed) toast("Couldn’t load this note", "error");
+  }, [loadFailed]);
 
   useEffect(() => {
     if (!noteMissing) return;
@@ -83,13 +100,14 @@ function NotePageInner({ noteId }: NotePageClientProps) {
   }
 
   // Keep skeleton while loading or while redirecting a missing note — no empty flash
-  if ((isLoading && !note) || noteMissing) {
+  if (!draftsReady || noteMissing || (!note && !loadFailed)) {
     return <NoteEditorSkeleton className="w-full" />;
   }
 
   return (
     <NoteEditor
       note={note}
+      editable={!checking}
       showBack
       onBack={handleBack}
       className="w-full"

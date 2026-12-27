@@ -42,11 +42,12 @@ Migrations live in `supabase/migrations/`:
 6. `20260719190000_note_template_type.sql` — added `notes.template_type` (later removed)
 7. `20260719200000_drop_note_template_type.sql` — drops `notes.template_type`
 8. `20261227165652_source_details.sql` — show, episode, guests, date and type on `sources`
-9. `20261227171305_smart_search.sql` — `find_notes`, the search index and passage tables
+9. `20261227170602_note_list_fields.sql` — short preview and first image of a note, for the note list
+10. `20261227171305_smart_search.sql` — `find_notes`, the search index and passage tables
 
 On a database that already holds notes, run `supabase/backup/before_improvements.sql` once before migration 8. It copies every notes table into a separate schema and prints the live and copied counts, which must match.
 
-On the live project the backup and migration 8 were applied on 2026-12-27. Migration 7 has not been applied there, so `notes.template_type` still exists. Check `npx supabase db push --dry-run` before pushing, because a push may drop that column.
+On the live project the backup and migrations 8 and 9 were applied on 2026-12-27. Migration 7 has not been applied there, so `notes.template_type` still exists. Check `npx supabase db push --dry-run` before pushing, because a push may drop that column.
 
 Rules for new migrations: only add things, apply them before merging code that needs them, and keep search indexes and job progress in their own tables, because any update to a `notes` row changes its "last edited" time.
 
@@ -147,6 +148,12 @@ supabase/backup/       # one-off copy of the notes tables
 public/                # icons, service worker
 ```
 
-## Notes on offline
+## Saving and offline
 
-The service worker caches the app shell so brief connectivity drops don’t show a blank screen. Offline note editing and sync are intentionally out of scope for now.
+`src/lib/note-saver.ts` saves notes in the background:
+
+- Every edit is stored in the browser (IndexedDB) first and stays there until the database has it. Failed saves are retried, also after the app is closed and opened again.
+- A save only replaces the version it was based on. If another device changed the note in the meantime, that version is kept as a separate note and the editor says so.
+- An open note looks for changes from other devices every 30 seconds and when the app comes back into view.
+
+The service worker only caches the app shell. Opening the app without a connection, and creating notes offline, are out of scope for now.

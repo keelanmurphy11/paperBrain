@@ -4,11 +4,11 @@ import { Download, FileDown, FolderArchive, Settings } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useFolders } from "@/hooks/use-folders";
-import { useNotes } from "@/hooks/use-notes";
 import {
   exportAllNotesAsZip,
   exportSingleNote,
 } from "@/lib/export-notes";
+import { fetchNoteWithEdits } from "@/lib/note-sync";
 import { parseNoteIdFromPath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { toast } from "@/store/toast";
@@ -24,10 +24,7 @@ export function SettingsMenu({ className }: SettingsMenuProps) {
 
   const pathname = usePathname();
   const selectedNoteId = parseNoteIdFromPath(pathname);
-  const { data: notes = [] } = useNotes();
   const { data: folders = [] } = useFolders();
-  const selectedNote =
-    notes.find((n) => n.id === selectedNoteId) ?? null;
 
   useEffect(() => {
     if (!open) return;
@@ -51,12 +48,14 @@ export function SettingsMenu({ className }: SettingsMenuProps) {
   }, [open]);
 
   async function handleExportCurrent() {
-    if (!selectedNote) {
+    if (!selectedNoteId) {
       toast("Open a note to export", "info");
       return;
     }
     setBusy("single");
     try {
+      const selectedNote = await fetchNoteWithEdits(selectedNoteId);
+      if (!selectedNote) throw new Error("Couldn’t export note");
       await exportSingleNote(selectedNote, folders);
       toast("Note exported", "success");
       setOpen(false);
@@ -122,7 +121,7 @@ export function SettingsMenu({ className }: SettingsMenuProps) {
           <button
             type="button"
             role="menuitem"
-            disabled={busy !== null || !selectedNote}
+            disabled={busy !== null || !selectedNoteId}
             onClick={() => void handleExportCurrent()}
             className={cn(
               "flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors duration-fast ease-out",
