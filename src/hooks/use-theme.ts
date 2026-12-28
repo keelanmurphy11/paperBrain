@@ -1,17 +1,26 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { DEFAULT_THEME, STORAGE_KEY, THEMES, type ThemeId } from "@/lib/theme";
+import {
+  DEFAULT_LOOK,
+  findLook,
+  lookAttributes,
+  STORAGE_KEY,
+  type LookId,
+} from "@/lib/theme";
 
 const listeners = new Set<() => void>();
 
-function currentTheme(): ThemeId {
-  const id = document.documentElement.dataset.theme;
-  return THEMES.find((theme) => theme.id === id)?.id ?? DEFAULT_THEME;
+function currentLook(): LookId {
+  const { theme, palette } = document.documentElement.dataset;
+  return findLook(palette ?? theme).id;
 }
 
-export function setTheme(id: ThemeId) {
-  document.documentElement.dataset.theme = id;
+export function setLook(id: LookId) {
+  for (const [name, value] of Object.entries(lookAttributes(findLook(id)))) {
+    if (value) document.documentElement.setAttribute(name, value);
+    else document.documentElement.removeAttribute(name);
+  }
   try {
     localStorage.setItem(STORAGE_KEY, id);
   } catch {
@@ -27,6 +36,6 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useTheme(): ThemeId {
-  return useSyncExternalStore(subscribe, currentTheme, () => DEFAULT_THEME);
+export function useLook(): LookId {
+  return useSyncExternalStore(subscribe, currentLook, () => DEFAULT_LOOK.id);
 }
