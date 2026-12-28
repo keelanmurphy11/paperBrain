@@ -69,13 +69,13 @@ export function FolderView({ folderId }: FolderViewProps) {
     [folders, folderId]
   );
 
+  const inFolder = useMemo(() => notesInFolder(notes, folderId), [notes, folderId]);
   const folderNotes = useMemo(() => {
-    const inFolder = notesInFolder(notes, folderId);
     if (!selectedTagId) return inFolder;
     if (!taggedNoteIds) return [];
     const allowed = new Set(taggedNoteIds);
     return inFolder.filter((note) => allowed.has(note.id));
-  }, [notes, folderId, selectedTagId, taggedNoteIds]);
+  }, [inFolder, selectedTagId, taggedNoteIds]);
 
   async function handleCreate() {
     try {
@@ -124,8 +124,10 @@ export function FolderView({ folderId }: FolderViewProps) {
   return (
     <>
       <NotesCollectionView
+        folderId={folderId}
         title={title}
         notes={folderNotes}
+        unfilteredNotes={inFolder}
         allNotesForCounts={notes}
         isLoading={
           isLoading ||

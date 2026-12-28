@@ -6,11 +6,11 @@ import type { NoteSortMode } from "@/lib/notes";
 const STORAGE_KEY = "paperbrain.note-sort";
 
 function isSortMode(value: unknown): value is NoteSortMode {
-  return value === "updated" || value === "created" || value === "title";
+  return value === "manual" || value === "updated" || value === "created" || value === "title";
 }
 
 export function useNoteSort(
-  defaultMode: NoteSortMode = "updated"
+  defaultMode: NoteSortMode
 ): [NoteSortMode, (mode: NoteSortMode) => void] {
   const [mode, setModeState] = useState<NoteSortMode>(defaultMode);
 

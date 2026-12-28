@@ -20,8 +20,6 @@ import type { Folder, FolderId, Note, NoteSummary } from "@/types";
 
 export const foldersQueryKey = ["folders"] as const;
 
-export const NOTE_DRAG_MIME = "application/x-paperbrain-note-id";
-
 export function useFolders() {
   return useQuery({
     queryKey: foldersQueryKey,

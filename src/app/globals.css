@@ -249,3 +249,108 @@ body {
 .note-editor .note-image-wrap--uploading .note-image {
   filter: blur(1px) saturate(0.85);
 }
+
+/* ---------- Dragging notes and folders (lib/drag/drag-list.ts) ---------- */
+[data-sort-id] {
+  -webkit-touch-callout: none;
+}
+[data-sort-id] :is(a, img) {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+@media (pointer: coarse) {
+  /* A long press picks the row up instead of selecting its text */
+  [data-sort-id] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+html[data-dragging] {
+  cursor: grabbing;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html[data-dragging] body * {
+  cursor: inherit;
+}
+/* No hover colours on rows as they slide under the pointer */
+[data-dragging="true"] > [data-sort-id] {
+  pointer-events: none;
+}
+html[data-dragging] .ui-fab {
+  opacity: 0;
+}
+.drag-overlay {
+  position: fixed;
+  z-index: 70;
+  pointer-events: none;
+  list-style: none;
+  will-change: transform;
+}
+.drag-overlay-card {
+  height: 100%;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border), 0 12px 32px rgba(0, 0, 0, 0.22);
+  content-visibility: visible;
+  animation: drag-lift 180ms var(--ease-out) backwards;
+  transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out),
+    opacity 180ms var(--ease-out);
+  transform: scale(1.03);
+}
+.drag-overlay-card .ui-note-divider {
+  visibility: hidden;
+}
+/* Out of the way, so the folder it would go into can be read */
+.drag-overlay[data-over-target] .drag-overlay-card {
+  transform: translate(0.75rem, 2rem) scale(0.55);
+  opacity: 0.92;
+}
+.drag-overlay[data-over-target][data-layout="tree"] .drag-overlay-card {
+  transform: translate(2.5rem, 1.75rem) scale(0.85);
+}
+.drag-overlay[data-settling] .drag-overlay-card {
+  transform: none;
+  box-shadow: 0 0 0 1px transparent, 0 0 0 rgba(0, 0, 0, 0);
+}
+.drag-overlay[data-settling][data-over-target] .drag-overlay-card {
+  transform: scale(0.3);
+}
+@keyframes drag-lift {
+  from {
+    transform: none;
+    box-shadow: 0 0 0 1px transparent, 0 0 0 rgba(0, 0, 0, 0);
+  }
+}
+/* The folder that a note or folder will go into */
+[data-drop-folder][data-drop-over],
+[data-sort-id][data-drop-over] .ui-nav-item {
+  background: var(--color-accent-subtle) !important;
+  box-shadow: inset 0 0 0 2px var(--color-accent) !important;
+  border-radius: 0.5rem;
+}
+.ui-drop-tray[data-drop-over] {
+  background: var(--color-accent-subtle);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+.ui-move-sheet::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ui-drop-tray,
+  .ui-move-sheet {
+    animation: slide-up 220ms var(--ease-out);
+  }
+}
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drag-overlay-card {
+    animation: none;
+    transition: none;
+  }
+}

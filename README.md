@@ -123,6 +123,14 @@ Gemini, Apple Podcasts and Spotify are played by `e2e/fake-web.mjs`, which is lo
 2. A row in `podcast_jobs` records the request. `src/lib/podcast/run-job.ts` works through it in small saved steps, so it survives Vercel's 5 minute limit and the app being closed. Only the source and the focus go to Gemini, never the rest of the note.
 3. The finished result waits in the job row until the app is open. `add-to-note.ts` then adds it through the same saver as typing, so nothing written in the meantime is lost.
 
+## Dragging
+
+Notes, folders and subfolders are rearranged by dragging: hold for a quarter of a second on a phone, or just drag with a mouse. `src/lib/drag/drag-list.ts` moves the rows itself while dragging and only tells React on drop, so the drop handler must render at once (`flushSync`).
+
+- A finger that moves before the hold is over scrolls the list or swipes the row instead. Holding a folder and letting go opens its menu.
+- The order of notes is stored in `note_orders`, one row per folder plus `all` for All Notes, because updating a note would mark it as just edited. Notes not placed yet show first.
+- Folders use `position` and `parent_id`, set in one step by `arrange_folders`.
+
 ## Review and Simplify
 
 - **To review** lists notes the AI wrote or added to since you last marked them reviewed. A note counts when it has a source with a `source_type`, which only the AI sets.

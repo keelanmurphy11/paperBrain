@@ -17,8 +17,11 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { DeleteFolderDialog } from "@/components/layout/DeleteFolderDialog";
 import { SidebarNavItem } from "@/components/layout/SidebarNavItem";
+import { useArrangeFolders } from "@/hooks/use-arrange";
+import { useDragList } from "@/hooks/use-drag-list";
 import {
   folderNoteCount,
   getChildFolders,
@@ -26,9 +29,10 @@ import {
   useCreateFolder,
   useDeleteFolder,
   useFolders,
-  useMoveNoteToFolder,
   useRenameFolder,
 } from "@/hooks/use-folders";
+import { placeFolder, type FolderRow } from "@/lib/arrange";
+import { DRAG_DWELL_EVENT } from "@/lib/drag/drag-list";
 import type { DeleteFolderMode } from "@/lib/folders-api";
 import { folderPath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
@@ -78,18 +82,64 @@ export function FolderTree({
   const createFolder = useCreateFolder();
   const renameFolder = useRenameFolder();
   const deleteFolder = useDeleteFolder();
-  const moveNote = useMoveNoteToFolder();
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState<MenuState>(null);
   const [renamingId, setRenamingId] = useState<FolderId | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
-  const [dropTargetId, setDropTargetId] = useState<FolderId | null>(null);
 
-  const roots = useMemo(
-    () => getRootFolders(folders).filter((f) => !f.is_inbox),
-    [folders]
-  );
+  /** While a folder is dragged, its subfolders travel inside it. */
+  const [draggingId, setDraggingId] = useState<FolderId | null>(null);
+
+  const rows = useMemo(() => {
+    const visible: FolderRow[] = [];
+    for (const root of getRootFolders(folders)) {
+      if (root.is_inbox) continue;
+      const children = getChildFolders(folders, root.id);
+      visible.push({ folder: root, depth: 0, hasChildren: children.length > 0 });
+      if (!expanded[root.id] || root.id === draggingId) continue;
+      for (const folder of children) {
+        visible.push({ folder, depth: 1, hasChildren: false });
+      }
+    }
+    return visible;
+  }, [folders, expanded, draggingId]);
+
+  const arrangeFolders = useArrangeFolders();
+  const listRef = useDragList({
+    layout: "tree",
+    onStart: (id) => flushSync(() => setDraggingId(id)),
+    onEnd: () => flushSync(() => setDraggingId(null)),
+    onReorder: (id, drop) => {
+      const siblings = (parentId: FolderId | null) =>
+        parentId ? getChildFolders(folders, parentId) : getRootFolders(folders);
+      const arrangement = placeFolder(
+        rows.filter((row) => row.folder.id !== id),
+        siblings,
+        id,
+        drop
+      );
+      flushSync(() => {
+        arrangeFolders(arrangement);
+        const { parentId } = arrangement;
+        // Also redraws, since the cache only tells this component later
+        setExpanded((prev) => (parentId ? { ...prev, [parentId]: true } : { ...prev }));
+      });
+    },
+    onHold: (id, point) => openMenu(id, point),
+  });
+
+  // Holding a note over a closed folder opens it
+  const treeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const tree = treeRef.current;
+    const open = (event: Event) => {
+      const id = (event.target as HTMLElement).dataset.dropFolder;
+      if (id) setExpanded((prev) => ({ ...prev, [id]: true }));
+    };
+    tree?.addEventListener(DRAG_DWELL_EVENT, open);
+    return () => tree?.removeEventListener(DRAG_DWELL_EVENT, open);
+  }, []);
 
   useEffect(() => {
     setExpanded((prev) => {
@@ -212,24 +262,6 @@ export function FolderTree({
     [deleteFolder, pendingDelete]
   );
 
-  const handleDropOnFolder = useCallback(
-    async (folderId: FolderId, noteId: string) => {
-      setDropTargetId(null);
-      const note = notes.find((n) => n.id === noteId);
-      if (!note || note.folder_id === folderId) return;
-      try {
-        await moveNote.mutateAsync({ noteId, folderId });
-      } catch (err) {
-        console.error("Failed to move note", err);
-        toast(
-          err instanceof Error ? err.message : "Couldn’t move note",
-          "error"
-        );
-      }
-    },
-    [moveNote, notes]
-  );
-
   const menuFolder = menu
     ? folders.find((f) => f.id === menu.folderId) ?? null
     : null;
@@ -237,7 +269,7 @@ export function FolderTree({
   const loading = isLoading || foldersLoading;
 
   return (
-    <div className="pb-4">
+    <div ref={treeRef} className="pb-4">
       <div className="flex items-center gap-1 px-3 pb-1 pt-4">
         <p className="flex-1 text-[11px] font-medium uppercase tracking-wider text-muted-subtle">
           Folders
@@ -263,29 +295,24 @@ export function FolderTree({
           </p>
         </div>
       ) : (
-        <ul className="flex flex-col gap-0.5 px-2">
-          {roots.map((folder) => (
-            <FolderNode
-              key={folder.id}
-              folder={folder}
-              folders={folders}
-              notes={notes}
-              depth={0}
-              expanded={expanded}
-              renamingId={renamingId}
-              activeFolderId={activeFolderId}
-              dropTargetId={dropTargetId}
+        <ul ref={listRef} className="relative mx-2 flex flex-col gap-0.5">
+          {rows.map((row) => (
+            <FolderTreeRow
+              key={row.folder.id}
+              {...row}
+              count={folderNoteCount(notes, row.folder.id)}
+              isOpen={(expanded[row.folder.id] ?? false) && row.folder.id !== draggingId}
+              isRenaming={renamingId === row.folder.id}
+              isActive={activeFolderId === row.folder.id}
               onToggle={toggleExpanded}
               onNavigate={navigateToFolder}
               onOpenMenu={openMenu}
               onRenameSubmit={handleRename}
               onRenameCancel={() => setRenamingId(null)}
-              onDropTargetChange={setDropTargetId}
-              onDropNote={handleDropOnFolder}
             />
           ))}
 
-          {roots.length === 0 ? (
+          {rows.length === 0 ? (
             <li className="px-3 py-4 text-center text-xs text-muted-subtle">
               No folders yet
             </li>
@@ -333,31 +360,24 @@ export function FolderTree({
   );
 }
 
-function FolderNode({
+function FolderTreeRow({
   folder,
-  folders,
-  notes,
   depth,
-  expanded,
-  renamingId,
-  activeFolderId,
-  dropTargetId,
+  hasChildren,
+  count,
+  isOpen,
+  isRenaming,
+  isActive,
   onToggle,
   onNavigate,
   onOpenMenu,
   onRenameSubmit,
   onRenameCancel,
-  onDropTargetChange,
-  onDropNote,
-}: {
-  folder: Folder;
-  folders: Folder[];
-  notes: NoteSummary[];
-  depth: number;
-  expanded: Record<string, boolean>;
-  renamingId: FolderId | null;
-  activeFolderId: string | null;
-  dropTargetId: FolderId | null;
+}: FolderRow & {
+  count: number;
+  isOpen: boolean;
+  isRenaming: boolean;
+  isActive: boolean;
   onToggle: (id: FolderId) => void;
   onNavigate: (folderId: FolderId) => void;
   onOpenMenu: (
@@ -367,18 +387,8 @@ function FolderNode({
   ) => void;
   onRenameSubmit: (id: FolderId, name: string) => void;
   onRenameCancel: () => void;
-  onDropTargetChange: (id: FolderId | null) => void;
-  onDropNote: (folderId: FolderId, noteId: string) => void;
 }) {
-  const isOpen = expanded[folder.id] ?? false;
-  const children = depth === 0 ? getChildFolders(folders, folder.id) : [];
-  const isActive = activeFolderId === folder.id;
-  const count = folderNoteCount(notes, folder.id);
-  const isRenaming = renamingId === folder.id;
-  const isDropTarget = dropTargetId === folder.id;
-  const longPressTimer = useRef<number | null>(null);
   const renameRef = useRef<HTMLInputElement>(null);
-  const hasChildren = children.length > 0;
 
   useEffect(() => {
     if (!isRenaming) return;
@@ -386,27 +396,13 @@ function FolderNode({
     renameRef.current?.select();
   }, [isRenaming]);
 
-  function clearLongPress() {
-    if (longPressTimer.current) {
-      window.clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-  }
-
   return (
     <li
-      onTouchStart={(e) => {
-        const touch = e.touches[0];
-        if (!touch) return;
-        longPressTimer.current = window.setTimeout(() => {
-          onOpenMenu(folder.id, {
-            clientX: touch.clientX,
-            clientY: touch.clientY,
-          });
-        }, 480);
-      }}
-      onTouchEnd={clearLongPress}
-      onTouchMove={clearLongPress}
+      data-sort-id={folder.id}
+      data-depth={depth}
+      data-parent={folder.parent_id ?? undefined}
+      data-has-children={hasChildren || undefined}
+      data-expanded={(hasChildren && isOpen) || undefined}
     >
       {isRenaming ? (
         <div
@@ -443,9 +439,6 @@ function FolderNode({
             if (hasChildren && !isOpen) onToggle(folder.id);
           }}
           dropFolderId={folder.id}
-          onDropNote={onDropNote}
-          isDropTarget={isDropTarget}
-          onDropTargetChange={onDropTargetChange}
           onContextMenu={(e) => {
             onOpenMenu(
               folder.id,
@@ -457,6 +450,7 @@ function FolderNode({
             hasChildren ? (
               <button
                 type="button"
+                data-no-drag=""
                 aria-expanded={isOpen}
                 aria-label={isOpen ? "Collapse folder" : "Expand folder"}
                 onClick={(e) => {
@@ -481,6 +475,7 @@ function FolderNode({
           trailing={
             <button
               type="button"
+              data-no-drag=""
               title="Folder actions"
               aria-label={`Actions for ${folder.name}`}
               onClick={(e) => {
@@ -507,31 +502,6 @@ function FolderNode({
           }
         />
       )}
-
-      {isOpen && hasChildren ? (
-        <ul className="flex flex-col gap-0.5">
-          {children.map((child) => (
-            <FolderNode
-              key={child.id}
-              folder={child}
-              folders={folders}
-              notes={notes}
-              depth={1}
-              expanded={expanded}
-              renamingId={renamingId}
-              activeFolderId={activeFolderId}
-              dropTargetId={dropTargetId}
-              onToggle={onToggle}
-              onNavigate={onNavigate}
-              onOpenMenu={onOpenMenu}
-              onRenameSubmit={onRenameSubmit}
-              onRenameCancel={onRenameCancel}
-              onDropTargetChange={onDropTargetChange}
-              onDropNote={onDropNote}
-            />
-          ))}
-        </ul>
-      ) : null}
     </li>
   );
 }

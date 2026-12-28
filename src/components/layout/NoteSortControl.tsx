@@ -14,7 +14,7 @@ type NoteSortControlProps = {
   className?: string;
 };
 
-const OPTIONS: NoteSortMode[] = ["updated", "created", "title"];
+const OPTIONS: NoteSortMode[] = ["manual", "updated", "created", "title"];
 
 export function NoteSortControl({
   value,

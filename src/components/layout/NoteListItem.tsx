@@ -2,10 +2,9 @@
 
 import { formatNoteDate } from "@/lib/format";
 import { getNotePreview } from "@/lib/notes";
-import { NOTE_DRAG_MIME } from "@/hooks/use-folders";
 import type { NoteSummary } from "@/types";
 import { cn } from "@/lib/utils";
-import { useState, type DragEvent as ReactDragEvent } from "react";
+import { useState } from "react";
 
 type NoteListItemProps = {
   note: NoteSummary;
@@ -29,21 +28,10 @@ export function NoteListItem({
   const preview = getNotePreview(note.preview, 140);
   const title = note.title.trim() || "Untitled";
 
-  function handleDragStart(event: ReactDragEvent) {
-    if (window.matchMedia("(pointer: coarse)").matches) {
-      event.preventDefault();
-      return;
-    }
-    event.dataTransfer.setData(NOTE_DRAG_MIME, note.id);
-    event.dataTransfer.effectAllowed = "move";
-  }
-
   return (
     <div
       role="button"
       tabIndex={0}
-      draggable
-      onDragStart={handleDragStart}
       onClick={() => onSelect(note.id)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -52,7 +40,7 @@ export function NoteListItem({
         }
       }}
       className={cn(
-        "ui-note-row group flex w-full cursor-grab items-stretch gap-3 px-4 py-3.5 text-left transition-colors duration-fast ease-out active:cursor-grabbing md:px-5",
+        "ui-note-row group flex w-full cursor-pointer items-stretch gap-3 px-4 py-3.5 text-left transition-colors duration-fast ease-out md:px-5",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30",
         selected ? "bg-active" : "hover:bg-hover"
       )}

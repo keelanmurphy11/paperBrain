@@ -1,6 +1,9 @@
 "use client";
 
 import { NoteListItem } from "@/components/layout/NoteListItem";
+import { useDragList } from "@/hooks/use-drag-list";
+import { useMoveNote } from "@/hooks/use-arrange";
+import { useNoteDragStore } from "@/store/note-drag";
 import type { NoteSummary } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +13,8 @@ type NoteListProps = {
   onSelect: (id: string) => void;
   getMeta?: (note: NoteSummary) => string | null | undefined;
   onMetaClick?: (note: NoteSummary) => void;
+  /** Called when a note is dragged to a new place in the list. Must render at once. */
+  onArrange: (id: string, index: number) => void;
   className?: string;
 };
 
@@ -20,24 +25,47 @@ export function NoteList({
   onSelect,
   getMeta,
   onMetaClick,
+  onArrange,
   className,
 }: NoteListProps) {
+  const moveNote = useMoveNote();
+  const setDrag = useNoteDragStore((s) => s.set);
+  const listRef = useDragList({
+    layout: "list",
+    dropsOnFolders: true,
+    canDropOn: (id, target) =>
+      target.dataset.dropTray !== undefined ||
+      target.dataset.dropFolder !== notes.find((n) => n.id === id)?.folder_id,
+    onStart: (_id, touch) => setDrag({ touchDragging: touch }),
+    onEnd: () => setDrag({ touchDragging: false }),
+    onReorder: (id, drop) => {
+      if ("index" in drop) onArrange(id, drop.index);
+    },
+    onDropOn: (id, target) => {
+      if (target.dataset.dropFolder) void moveNote(id, target.dataset.dropFolder);
+      else setDrag({ movingNoteId: id });
+    },
+  });
+
   if (notes.length === 0) return null;
 
   return (
-    <ul className={cn("ui-note-list flex flex-col", className)}>
+    <ul ref={listRef} className={cn("ui-note-list relative flex flex-col", className)}>
       {notes.map((note, index) => (
         <li
           key={note.id}
+          data-sort-id={note.id}
           // Skip layout and paint for rows that are off screen
           className="ui-note-item [contain-intrinsic-size:auto_88px] [content-visibility:auto]"
         >
-          {index > 0 ? (
-            <div
-              className="ui-note-divider ml-[1rem] border-t border-border-subtle md:ml-5"
-              aria-hidden
-            />
-          ) : null}
+          {/* The first one is only there so that rows don't change height when moved */}
+          <div
+            className={cn(
+              "ui-note-divider ml-[1rem] border-t border-border-subtle md:ml-5",
+              index === 0 && "opacity-0"
+            )}
+            aria-hidden
+          />
           <NoteListItem
             note={note}
             selected={note.id === selectedId}

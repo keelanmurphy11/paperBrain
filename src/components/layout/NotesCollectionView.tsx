@@ -2,23 +2,30 @@
 
 import { Plus } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { FolderOverflowMenu } from "@/components/layout/FolderOverflowMenu";
 import { MobileBackHeader } from "@/components/layout/MobileBackHeader";
 import { NoteList } from "@/components/layout/NoteList";
 import { NoteSortControl } from "@/components/layout/NoteSortControl";
 import { SubfolderSection } from "@/components/layout/SubfolderSection";
 import { NoteListSkeleton } from "@/components/ui/Skeletons";
+import { useArrangeNotes, useNoteOrders } from "@/hooks/use-arrange";
 import { useAppNav } from "@/hooks/use-app-nav";
 import { useNoteSort } from "@/hooks/use-note-sort";
+import { moveInOrder } from "@/lib/arrange";
 import { parseNoteIdFromPath } from "@/lib/navigation";
 import { sortNotes } from "@/lib/notes";
-import type { Folder, NoteSummary } from "@/types";
+import type { Folder, FolderId, NoteSummary } from "@/types";
 import { cn } from "@/lib/utils";
 
 type NotesCollectionViewProps = {
+  /** The folder shown, or null for All Notes. */
+  folderId: FolderId | null;
   title: string;
   notes: NoteSummary[];
+  /** Includes notes hidden by a tag filter, so arranging keeps their place. */
+  unfilteredNotes: NoteSummary[];
   isLoading?: boolean;
   isError?: boolean;
   errorMessage?: string;
@@ -50,8 +57,10 @@ type NotesCollectionViewProps = {
  * subfolders, and Apple Notes–style list.
  */
 export function NotesCollectionView({
+  folderId,
   title,
   notes,
+  unfilteredNotes,
   isLoading,
   isError,
   errorMessage,
@@ -72,7 +81,7 @@ export function NotesCollectionView({
   const { openNote, openFolder } = useAppNav();
   const pathname = usePathname();
   const selectedNoteId = parseNoteIdFromPath(pathname);
-  const [sortMode, setSortMode] = useNoteSort("updated");
+  const [sortMode, setSortMode] = useNoteSort("manual");
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(title);
   const renameRef = useRef<HTMLInputElement>(null);
@@ -87,10 +96,32 @@ export function NotesCollectionView({
     renameRef.current?.select();
   }, [renaming]);
 
+  const listId = folderId ?? "all";
+  const { data: orders } = useNoteOrders();
+  const order = orders?.[listId];
+  const arrangeNotes = useArrangeNotes();
+  const [, renderNow] = useReducer((n: number) => n + 1, 0);
+
   const sortedNotes = useMemo(
-    () => sortNotes(notes, sortMode),
-    [notes, sortMode]
+    () => sortNotes(notes, sortMode, order),
+    [notes, sortMode, order]
   );
+
+  function handleArrange(id: string, index: number) {
+    const ids = (list: NoteSummary[]) => list.map((note) => note.id);
+    const next = moveInOrder(
+      ids(sortNotes(unfilteredNotes, sortMode, order)),
+      ids(sortedNotes),
+      id,
+      index
+    );
+    // The cache only tells components later; this shows it before the next paint
+    flushSync(() => {
+      arrangeNotes(listId, next);
+      setSortMode("manual");
+      renderNow();
+    });
+  }
 
   const noteCountLabel =
     notes.length === 1 ? "1 note" : `${notes.length} notes`;
@@ -242,7 +273,7 @@ export function NotesCollectionView({
         ) : (
           <>
             <SubfolderSection
-              subfolders={subfolders}
+              parentId={folderId}
               notes={countNotes}
               onSelect={openFolder}
               className="ui-collection-inner pt-4"
@@ -260,6 +291,7 @@ export function NotesCollectionView({
                   onSelect={openNote}
                   getMeta={getNoteMeta}
                   onMetaClick={onNoteMetaClick}
+                  onArrange={handleArrange}
                 />
               </div>
             ) : subfolders.length > 0 ? (

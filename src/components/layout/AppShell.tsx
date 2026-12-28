@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { MoveNoteSheet } from "@/components/layout/MoveNoteSheet";
 import { NewNoteButton } from "@/components/layout/NewNoteButton";
 import { MobilePageTransition } from "@/components/layout/MobilePageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -230,6 +231,8 @@ export function AppShell({ children }: AppShellProps) {
       </div>
 
       <NewNoteButton variant="fab" onClick={handleNewNote} />
+
+      <MoveNoteSheet />
 
       <MobileSearchOverlay
         open={mobileSearchOpen}

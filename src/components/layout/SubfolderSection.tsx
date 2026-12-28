@@ -1,23 +1,44 @@
 "use client";
 
 import { Folder as FolderIcon } from "lucide-react";
-import { folderNoteCount } from "@/hooks/use-folders";
-import type { Folder, NoteSummary } from "@/types";
+import { useReducer } from "react";
+import { flushSync } from "react-dom";
+import { useArrangeFolders } from "@/hooks/use-arrange";
+import { useDragList } from "@/hooks/use-drag-list";
+import { folderNoteCount, getChildFolders, useFolders } from "@/hooks/use-folders";
+import { moveInOrder } from "@/lib/arrange";
+import type { FolderId, NoteSummary } from "@/types";
 import { cn } from "@/lib/utils";
 
 type SubfolderSectionProps = {
-  subfolders: Folder[];
+  parentId: FolderId | null;
   notes: NoteSummary[];
   onSelect: (folderId: string) => void;
   className?: string;
 };
 
 export function SubfolderSection({
-  subfolders,
+  parentId,
   notes,
   onSelect,
   className,
 }: SubfolderSectionProps) {
+  const { data: folders = [] } = useFolders();
+  const subfolders = parentId ? getChildFolders(folders, parentId) : [];
+  const arrangeFolders = useArrangeFolders();
+  const [, renderNow] = useReducer((n: number) => n + 1, 0);
+  const listRef = useDragList({
+    layout: "wrap",
+    onReorder: (id, drop) => {
+      if (!("index" in drop)) return;
+      const ids = subfolders.map((f) => f.id);
+      flushSync(() => {
+        arrangeFolders({ parentId, folderIds: moveInOrder(ids, ids, id, drop.index) });
+        renderNow();
+      });
+    },
+  });
+
   if (subfolders.length === 0) return null;
 
   return (
@@ -25,13 +46,14 @@ export function SubfolderSection({
       <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-muted-subtle">
         Folders
       </p>
-      <ul className="flex flex-wrap gap-2">
+      <ul ref={listRef} className="relative flex flex-wrap gap-2">
         {subfolders.map((folder) => {
           const count = folderNoteCount(notes, folder.id);
           return (
-            <li key={folder.id}>
+            <li key={folder.id} data-sort-id={folder.id}>
               <button
                 type="button"
+                data-drop-folder={folder.id}
                 onClick={() => onSelect(folder.id)}
                 className={cn(
                   "inline-flex min-h-10 items-center gap-2 rounded-lg border border-border-subtle bg-background px-3 py-2 text-left transition-colors duration-fast ease-out",
