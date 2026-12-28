@@ -237,6 +237,18 @@ describe("finding a YouTube video by name", () => {
     expect((await findVideo("David Roach heat training")).message).toMatch(/YOUTUBE_API_KEY/);
     vi.stubEnv("YOUTUBE_API_KEY", "test");
     on("youtube/v3/search", 403);
-    await expect(findVideo("David Roach heat training")).rejects.toThrow(/Paste the link/);
+    await expect(findVideo("David Roach heat training")).rejects.toThrow(/refused.*Paste the video/);
+  });
+
+  it.each([
+    ["API_KEY_INVALID", /isn’t valid/],
+    ["SERVICE_DISABLED", /not enabled/],
+    ["API_KEY_SERVICE_BLOCKED", /restrictions/],
+    ["quotaExceeded", /used up/],
+  ])("explains %s", async (reason, message) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("YOUTUBE_API_KEY", "test");
+    vi.stubGlobal("fetch", async () => Response.json({ error: { details: [{ reason }] } }, { status: 403 }));
+    await expect(findVideo("David Roach heat training")).rejects.toThrow(message);
   });
 });

@@ -1,4 +1,4 @@
-import { fetchJson, safeFetch } from "@/lib/podcast/safe-fetch";
+import { safeFetch } from "@/lib/podcast/safe-fetch";
 import { isoDate, plainText } from "@/lib/podcast/feed";
 import { similarity } from "@/lib/podcast/match";
 import { PodcastError, type Episode } from "@/lib/podcast/types";
@@ -47,11 +47,36 @@ export async function readVideo(videoId: string): Promise<Episode> {
   });
 }
 
+/** Ask YouTube, and turn a refusal into what the owner can do about it. */
+async function askYoutube<T>(url: string): Promise<T> {
+  const response = await safeFetch(url, { headers: { Accept: "application/json" } });
+  if (response.ok) return (await response.json()) as T;
+  const answer = await response.text();
+  console.error(`YouTube answered ${response.status}`, answer.slice(0, 500));
+  throw new PodcastError(`${refusal(response.status, answer)} Paste the video’s link for now.`);
+}
+
+function refusal(status: number, answer: string): string {
+  if (/quota|rateLimit|RESOURCE_EXHAUSTED/i.test(answer) || status === 429) {
+    return "Today’s 100 free YouTube searches are used up. They come back at 8 in the morning, Irish time.";
+  }
+  if (/API_KEY_INVALID|key not valid|expired/i.test(answer)) {
+    return "YouTube says the key isn’t valid. Copy it again into YOUTUBE_API_KEY in Vercel, then redeploy.";
+  }
+  if (/SERVICE_DISABLED|accessNotConfigured|has not been used/i.test(answer)) {
+    return "YouTube Data API v3 is not enabled for this key’s project. Press Enable for it in Google Cloud.";
+  }
+  if (/API_KEY_\w+_BLOCKED|are blocked|referer/i.test(answer)) {
+    return "The YouTube key’s restrictions block Paperbrain. In Google Cloud, allow YouTube Data API v3 and set application restrictions to None.";
+  }
+  return `YouTube refused the search (${status}).`;
+}
+
 /** Google allows 100 free searches a day. */
 export async function searchYoutube(query: string): Promise<Episode[]> {
   const key = apiKey();
   if (!key) return [];
-  const { items = [] } = await fetchJson<{ items?: { id?: { videoId?: string } }[] }>(
+  const { items = [] } = await askYoutube<{ items?: { id?: { videoId?: string } }[] }>(
     `${API}/search?${new URLSearchParams({ part: "id", type: "video", maxResults: "10", q: query.slice(0, 200), key })}`
   );
   return readVideos(items.flatMap((item) => item.id?.videoId ?? []));
@@ -78,7 +103,7 @@ export function isSameEpisode(episode: Episode, video: Episode): boolean {
 async function readVideos(ids: string[]): Promise<Episode[]> {
   const key = apiKey();
   if (!key || !ids.length) return [];
-  const { items = [] } = await fetchJson<{ items?: Video[] }>(
+  const { items = [] } = await askYoutube<{ items?: Video[] }>(
     `${API}/videos?${new URLSearchParams({ part: "snippet,contentDetails", id: ids.join(","), key })}`
   );
   return items.map(toEpisode);

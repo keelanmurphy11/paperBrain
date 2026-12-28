@@ -24,12 +24,6 @@ export async function safeFetch(
   throw new Error("Too many redirects");
 }
 
-export async function fetchJson<T>(url: string): Promise<T> {
-  const response = await safeFetch(url, { headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return (await response.json()) as T;
-}
-
 /** Read text up to a limit, so a huge page can't fill the memory. */
 export async function fetchText(url: string, maxBytes = 1_000_000): Promise<string> {
   const response = await safeFetch(url, { timeoutMs: 20_000 });

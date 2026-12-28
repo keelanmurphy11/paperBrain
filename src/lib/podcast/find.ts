@@ -39,12 +39,7 @@ export async function findVideo(input: string): Promise<FindResult> {
     const found = await findEpisode(input);
     return found.episodes.length ? { ...found, certain: false } : { ...found, message: NO_YOUTUBE_KEY };
   }
-  const videos = await searchYoutube(input).catch((error) => {
-    console.error("Searching YouTube failed", error);
-    throw new PodcastError(
-      "YouTube wouldn’t search just now. The day’s 100 free searches may be used up. Paste the link instead."
-    );
-  });
+  const videos = await searchYoutube(input);
   const asked = input.replace(/\b(?:youtube|video|channel)\b/gi, " ").trim() || input;
   // YouTube's own order decides between equally good names.
   const ranked = rank(videos, (video) => coverage(asked, `${video.show ?? ""} ${video.title}`));
