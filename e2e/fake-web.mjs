@@ -26,6 +26,12 @@ const episodes = [
   releaseDate: "2026-01-05T08:00:00Z",
 }));
 
+const videos = ["Heat Training", "Heat Training Q&A"].map((title, index) => ({
+  id: `heatvideo0${index}`,
+  snippet: { title, channelTitle: "David Roach", publishedAt: "2026-01-05T08:00:00Z" },
+  contentDetails: { duration: "PT20M" },
+}));
+
 function notesFor(request) {
   const media = request.input.find((part) => part.type !== "text");
   const prompt = request.input.find((part) => part.type === "text").text;
@@ -90,6 +96,10 @@ async function answer(url, init) {
   if (url.hostname === "cdn.example.com") {
     return new Response(new Uint8Array(9 * 1024 * 1024), { headers: { "content-type": "audio/mpeg" } });
   }
+  if (url.href.startsWith("https://www.googleapis.com/youtube/v3/search")) {
+    return json({ items: videos.map(({ id }) => ({ id: { videoId: id } })) });
+  }
+  if (url.href.startsWith("https://www.googleapis.com/youtube/v3/videos")) return json({ items: videos });
   if (url.hostname === "journal.example.com") {
     const words = "Ten hard sets a week built more muscle than five. ".repeat(60);
     return new Response(

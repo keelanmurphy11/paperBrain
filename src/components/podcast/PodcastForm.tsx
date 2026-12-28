@@ -34,8 +34,8 @@ const KINDS: Record<
   video: {
     label: "YouTube",
     field: "YouTube video",
-    placeholder: "Video link",
-    help: "Paste the link to the video.",
+    placeholder: "Video name and channel, or link",
+    help: "Something like “David Roach heat training”. If several fit, you pick one.",
     accept: null,
   },
   study: {
@@ -367,10 +367,11 @@ function EpisodeChoices({
       </p>
     );
   }
+  const which = episodes[0].kind === "video" ? "Which video?" : "Which episode?";
   return (
-    <div role="group" aria-label="Which episode?">
+    <div role="group" aria-label={which}>
       <p className="mb-1.5 text-sm font-medium text-foreground">
-        {episodes.length === 1 ? "Is it this one?" : "Which episode?"}
+        {episodes.length === 1 ? "Is it this one?" : which}
       </p>
       {message ? <p className="mb-2 text-[13px] text-muted">{message}</p> : null}
       <ul className="divide-y divide-border-subtle overflow-hidden rounded-lg border border-border">

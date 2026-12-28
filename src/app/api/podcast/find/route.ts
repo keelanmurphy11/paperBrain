@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { withAppleRelay } from "@/lib/podcast/apple";
-import { findEpisode } from "@/lib/podcast/find";
+import { findEpisode, findVideo } from "@/lib/podcast/find";
 import { findUrl } from "@/lib/podcast/links";
 import { findWritten } from "@/lib/podcast/page";
 import { problem, problemFrom, requireOwner } from "@/lib/podcast/server";
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
       if (!url) return problem(`Paste the link to the ${kind}, or upload its PDF.`, 400);
       return Response.json({ certain: true, episodes: [await findWritten(url, kind)] });
     }
-    const found = await withAppleRelay(apple, () => findEpisode(query));
+    const found = await withAppleRelay(apple, () => (kind === "video" ? findVideo(query) : findEpisode(query)));
     return Response.json(
       "episodes" in found
         ? { ...found, episodes: found.episodes.map((episode) => ({ ...episode, kind })) }
