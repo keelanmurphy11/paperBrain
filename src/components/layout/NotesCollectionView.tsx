@@ -124,11 +124,11 @@ export function NotesCollectionView({
   return (
     <section
       className={cn(
-        "flex h-full min-h-0 w-full flex-col bg-surface",
+        "ui-collection flex h-full min-h-0 w-full flex-col bg-surface",
         className
       )}
     >
-      <header className="shrink-0 border-b border-border-subtle pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <header className="ui-collection-header shrink-0 border-b border-border-subtle pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="flex min-h-11 items-center gap-1 px-2 md:px-4 md:pt-2">
           {onBack ? (
             <MobileBackHeader onBack={onBack} label={backLabel} />
@@ -148,7 +148,7 @@ export function NotesCollectionView({
           </div>
         </div>
 
-        <div className="px-4 pb-4 pt-1 md:px-6 md:pb-5 md:pt-2">
+        <div className="ui-collection-inner px-4 pb-4 pt-1 md:px-6 md:pb-5 md:pt-2">
           {breadcrumb && !isLoading ? (
             <nav
               aria-label="Folder breadcrumb"
@@ -209,7 +209,7 @@ export function NotesCollectionView({
               onClick={onCreateNote}
               disabled={creating || isLoading}
               className={cn(
-                "mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2.5 text-sm font-medium text-white",
+                "ui-header-new mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2.5 text-sm font-medium text-white",
                 "transition-colors duration-fast ease-out hover:bg-accent-hover",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                 "disabled:pointer-events-none disabled:opacity-60"
@@ -245,10 +245,10 @@ export function NotesCollectionView({
               subfolders={subfolders}
               notes={countNotes}
               onSelect={openFolder}
-              className="pt-4"
+              className="ui-collection-inner pt-4"
             />
             {sortedNotes.length > 0 ? (
-              <div>
+              <div className="ui-collection-inner">
                 {subfolders.length > 0 ? (
                   <p className="px-4 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wider text-muted-subtle md:px-6">
                     Notes

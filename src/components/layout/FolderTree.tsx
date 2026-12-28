@@ -2,6 +2,7 @@
 
 import {
   ChevronDown,
+  Folder as FolderIcon,
   FolderPlus,
   MoreHorizontal,
   Pencil,
@@ -433,6 +434,7 @@ function FolderNode({
         <SidebarNavItem
           href={folderPath(folder.id)}
           label={folder.name}
+          icon={FolderIcon}
           count={count}
           active={isActive}
           depth={depth}

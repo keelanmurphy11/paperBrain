@@ -1,0 +1,348 @@
+/*
+  Looks to choose from in Settings. "classic" is globals.css untouched; each
+  other look sets the design tokens, then restyles the few ui-* parts.
+  Every look needs a light and a dark set of colours.
+*/
+
+.ui-nav-icon {
+  display: none;
+}
+
+.theme-swatch {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: #f4f3ef;
+  color: #3d5a73;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.theme-swatch[data-swatch="paper"] {
+  background: #faf5ea;
+  color: #a8452a;
+  font-family: ui-serif, "New York", Georgia, serif;
+}
+.theme-swatch[data-swatch="focus"] {
+  background: #1b1b1f;
+  color: #a5acf5;
+}
+.theme-swatch[data-swatch="cards"] {
+  border-radius: 0.75rem;
+  background: #1f6fe0;
+  color: #fff;
+  font-family: ui-rounded, system-ui, sans-serif;
+}
+
+/* Shared by the new looks */
+[data-theme]:not([data-theme="classic"]) .bg-accent {
+  color: var(--color-on-accent);
+}
+
+@media (max-width: 767px) {
+  /* The round button does this job on a phone. */
+  [data-theme]:not([data-theme="classic"]) .ui-header-new {
+    display: none;
+  }
+  /* Room to scroll the last note clear of that button. */
+  [data-theme]:not([data-theme="classic"]) .ui-note-list {
+    padding-bottom: 5rem;
+  }
+  [data-theme]:not([data-theme="classic"]) .ui-nav-item {
+    min-height: 2.75rem;
+  }
+  [data-theme]:not([data-theme="classic"]) .ui-nav-link {
+    font-size: 1.0625rem;
+  }
+  [data-theme]:not([data-theme="classic"]) .ui-nav-count {
+    font-size: 0.8125rem;
+  }
+  [data-theme]:not([data-theme="classic"]) .ui-home-title {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin-bottom: 0.75rem;
+  }
+}
+
+/* ---------- Paper: one warm sheet, serif type, thin rules ---------- */
+[data-theme="paper"] {
+  --font-serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+  --color-background: #f6f0e4;
+  --color-surface: #fdfaf3;
+  --color-foreground: #2b2520;
+  --color-muted: #6b6055;
+  --color-muted-subtle: #7d7164;
+  --color-border: #e2d8c6;
+  --color-border-subtle: #ece4d4;
+  --color-accent: #a8452a;
+  --color-accent-hover: #8f3820;
+  --color-accent-subtle: #f3e2d6;
+  --color-on-accent: #fffaf2;
+  --color-hover: rgba(90, 60, 30, 0.05);
+  --color-active: rgba(168, 69, 42, 0.09);
+  --text-base: 1.125rem;
+  --text-title: 2.125rem;
+  --leading-relaxed: 1.7;
+  --font-weight-title: 600;
+  --editor-max-width: 44rem;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="paper"] {
+    --color-background: #1b1714;
+    --color-surface: #221e1a;
+    --color-foreground: #ede4d6;
+    --color-muted: #b3a696;
+    --color-muted-subtle: #978a7b;
+    --color-border: #3d362f;
+    --color-border-subtle: #302a25;
+    --color-accent: #e58e6d;
+    --color-accent-hover: #efa285;
+    --color-accent-subtle: #3f2a21;
+    --color-on-accent: #24150e;
+    --color-hover: rgba(255, 235, 210, 0.05);
+    --color-active: rgba(229, 142, 109, 0.14);
+  }
+}
+[data-theme="paper"] :is(.text-title, .note-editor, .ui-home-title, .ui-note-title) {
+  font-family: var(--font-serif);
+}
+[data-theme="paper"] .ui-note-title {
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+[data-theme="paper"] .ui-note-preview {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+[data-theme="paper"] .ui-note-row {
+  padding-block: 1.125rem;
+}
+[data-theme="paper"] .ui-collection-header {
+  border-bottom-color: transparent;
+}
+[data-theme="paper"] .ui-search {
+  border-radius: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+}
+[data-theme="paper"] .ui-nav-item[data-active="true"] {
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--color-accent);
+  border-radius: 0;
+}
+[data-theme="paper"] .ui-header-new {
+  border-radius: 9999px;
+}
+@media (min-width: 768px) {
+  [data-theme="paper"] .ui-collection-inner {
+    width: 100%;
+    max-width: 48rem;
+    margin-inline: auto;
+  }
+}
+
+/* ---------- Focus: dim sidebar, raised page, dense rows ---------- */
+[data-theme="focus"] {
+  --color-background: #f3f3f4;
+  --color-surface: #ffffff;
+  --color-foreground: #1b1b1f;
+  --color-muted: #5f6068;
+  --color-muted-subtle: #70717a;
+  --color-border: #dfdfe3;
+  --color-border-subtle: #ebebee;
+  --color-accent: #4f56c8;
+  --color-accent-hover: #4048b0;
+  --color-accent-subtle: #e9eafb;
+  --color-on-accent: #ffffff;
+  --color-hover: rgba(27, 27, 31, 0.045);
+  --color-active: rgba(79, 86, 200, 0.09);
+  --text-base: 1rem;
+  --text-title: 1.5rem;
+  --leading-relaxed: 1.6;
+  --font-weight-title: 650;
+  --sidebar-width: 15.5rem;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="focus"] {
+    --color-background: #101012;
+    --color-surface: #18181b;
+    --color-foreground: #ededf0;
+    --color-muted: #a2a3ad;
+    --color-muted-subtle: #858691;
+    --color-border: #303036;
+    --color-border-subtle: #26262b;
+    --color-accent: #a5acf5;
+    --color-accent-hover: #b8bdf8;
+    --color-accent-subtle: #292b45;
+    --color-on-accent: #15162b;
+    --color-hover: rgba(255, 255, 255, 0.05);
+    --color-active: rgba(165, 172, 245, 0.13);
+  }
+}
+[data-theme="focus"] .ui-nav-icon {
+  display: flex;
+  color: var(--color-muted-subtle);
+}
+[data-theme="focus"] .ui-nav-item[data-active="true"] {
+  background: var(--color-border-subtle);
+}
+[data-theme="focus"] .ui-nav-item[data-active="true"] .ui-nav-link {
+  color: var(--color-foreground);
+}
+[data-theme="focus"] .ui-note-row {
+  padding-block: 0.6875rem;
+}
+[data-theme="focus"] .ui-note-title {
+  font-weight: 550;
+}
+[data-theme="focus"] .ui-note-preview {
+  margin-top: 0.125rem;
+  -webkit-line-clamp: 1;
+}
+[data-theme="focus"] .ui-note-thumb {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+[data-theme="focus"] .ui-search {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+[data-theme="focus"] .ui-header-new {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+}
+[data-theme="focus"] .ui-fab {
+  border-radius: 1rem;
+}
+@media (min-width: 768px) {
+  [data-theme="focus"] .ui-sidebar {
+    border-right: 0;
+  }
+  [data-theme="focus"] .ui-main {
+    margin: 0.5rem 0.5rem 0.5rem 0;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+  }
+}
+
+/* ---------- Cards: rounded cards, big headings, coloured icons ---------- */
+[data-theme="cards"] {
+  --font-round: ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  --color-background: #f2f4f8;
+  --color-surface: #ffffff;
+  --color-foreground: #1c2230;
+  --color-muted: #5c6475;
+  --color-muted-subtle: #6b7384;
+  --color-border: #dde2eb;
+  --color-border-subtle: #e8ecf3;
+  --color-accent: #1f6fe0;
+  --color-accent-hover: #195dbd;
+  --color-accent-subtle: #e2edfd;
+  --color-on-accent: #ffffff;
+  --color-hover: rgba(28, 34, 48, 0.045);
+  --color-active: rgba(31, 111, 224, 0.1);
+  --card-shadow: 0 1px 3px rgba(28, 34, 48, 0.09);
+  --text-title: 2rem;
+  --font-weight-title: 700;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.25rem;
+  --sidebar-width: 18rem;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="cards"] {
+    --color-background: #12151c;
+    --color-surface: #1d212b;
+    --color-foreground: #eceff6;
+    --color-muted: #a7afc0;
+    --color-muted-subtle: #8b94a7;
+    --color-border: #343a48;
+    --color-border-subtle: #2a2f3b;
+    --color-accent: #7db1ff;
+    --color-accent-hover: #96c0ff;
+    --color-accent-subtle: #20344f;
+    --color-on-accent: #0c1a2e;
+    --color-hover: rgba(255, 255, 255, 0.05);
+    --color-active: rgba(125, 177, 255, 0.14);
+    --card-shadow: none;
+  }
+}
+[data-theme="cards"] :is(.text-title, .ui-home-title, .ui-note-title) {
+  font-family: var(--font-round);
+}
+[data-theme="cards"] .ui-nav-icon {
+  display: flex;
+  color: var(--color-accent);
+}
+[data-theme="cards"] .ui-nav-icon[data-tone="review"] {
+  color: #d9820b;
+}
+[data-theme="cards"] .ui-nav-icon[data-tone="inbox"] {
+  color: #2c9a67;
+}
+[data-theme="cards"] .ui-nav-icon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+[data-theme="cards"] .ui-nav-item {
+  min-height: 2.5rem;
+}
+[data-theme="cards"] .ui-search {
+  background: var(--color-surface);
+  box-shadow: var(--card-shadow);
+}
+[data-theme="cards"] :is(.ui-collection, .ui-collection-header) {
+  border-color: transparent;
+  background: var(--color-background);
+}
+[data-theme="cards"] .ui-sidebar {
+  border-right-color: transparent;
+}
+[data-theme="cards"] .ui-note-divider {
+  display: none;
+}
+[data-theme="cards"] .ui-note-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 0.625rem 4rem;
+}
+/* Padding, not a gap: these items clip whatever is drawn outside them. */
+[data-theme="cards"] .ui-note-item {
+  display: grid;
+  padding: 0.3125rem 0.375rem;
+}
+[data-theme="cards"] .ui-note-row {
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--color-surface);
+  box-shadow: var(--card-shadow);
+}
+[data-theme="cards"] .ui-note-row:hover {
+  background: color-mix(in srgb, var(--color-accent) 5%, var(--color-surface));
+}
+[data-theme="cards"] .ui-note-title {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+[data-theme="cards"] .ui-note-preview {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+[data-theme="cards"] .ui-header-new {
+  border-radius: 9999px;
+}
+[data-theme="cards"] .ui-fab {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+@media (min-width: 1100px) {
+  [data-theme="cards"] .ui-note-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

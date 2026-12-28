@@ -219,7 +219,7 @@ export function SidebarSearch({ children, className }: SidebarSearchProps) {
             aria-autocomplete="list"
             aria-controls="sidebar-search-results"
             className={cn(
-              "w-full min-h-9 rounded-md bg-hover/80 py-2 pl-8 pr-16 text-base text-foreground outline-none md:text-sm transition-colors duration-fast ease-out",
+              "ui-search w-full min-h-9 rounded-md bg-hover/80 py-2 pl-8 pr-16 text-base text-foreground outline-none md:text-sm transition-colors duration-fast ease-out",
               "placeholder:text-muted-subtle",
               // The browser's own clear button, next to ours.
               "[&::-webkit-search-cancel-button]:hidden",

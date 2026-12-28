@@ -202,7 +202,7 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
-      <div className="hidden h-full w-sidebar shrink-0 border-r border-border-subtle md:flex">
+      <div className="ui-sidebar hidden h-full w-sidebar shrink-0 border-r border-border-subtle md:flex">
         <Sidebar {...sidebarProps} />
       </div>
 
@@ -217,7 +217,7 @@ export function AppShell({ children }: AppShellProps) {
 
       <div
         className={cn(
-          "min-w-0 flex-1 bg-surface",
+          "ui-main min-w-0 flex-1 bg-surface",
           isMobileFolderList ? "hidden md:flex" : "flex"
         )}
       >

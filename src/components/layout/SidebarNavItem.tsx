@@ -1,5 +1,6 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type DragEvent as ReactDragEvent, type ReactNode } from "react";
@@ -10,6 +11,9 @@ import { cn } from "@/lib/utils";
 type SidebarNavItemProps = {
   href: string;
   label: string;
+  /** Shown only in looks that use sidebar icons (themes.css). */
+  icon?: LucideIcon;
+  iconTone?: "review" | "inbox";
   count?: number;
   active?: boolean;
   /** Indent for nested folders (0 = root). */
@@ -32,6 +36,8 @@ type SidebarNavItemProps = {
 export function SidebarNavItem({
   href,
   label,
+  icon: Icon,
+  iconTone,
   count,
   active,
   depth = 0,
@@ -81,7 +87,7 @@ export function SidebarNavItem({
   return (
     <div
       className={cn(
-        "group relative flex min-h-9 items-center rounded-md transition-colors duration-fast ease-out",
+        "ui-nav-item group relative flex min-h-9 items-center rounded-md transition-colors duration-fast ease-out",
         isDropTarget
           ? "bg-accent-subtle ring-1 ring-inset ring-accent/40"
           : active
@@ -89,6 +95,7 @@ export function SidebarNavItem({
             : "hover:bg-hover",
         className
       )}
+      data-active={active || undefined}
       style={{ paddingLeft: 8 + depth * 12 }}
       onContextMenu={onContextMenu}
       onDragOver={handleDragOver}
@@ -101,15 +108,20 @@ export function SidebarNavItem({
         onClick={handleClick}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-1 text-left text-sm transition-colors duration-fast ease-out",
+          "ui-nav-link flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-1 text-left text-sm transition-colors duration-fast ease-out",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30",
           active ? "font-medium text-accent" : "text-foreground",
           !leading && "pl-2"
         )}
       >
+        {Icon ? (
+          <span className="ui-nav-icon" data-tone={iconTone} aria-hidden>
+            <Icon className="size-4" strokeWidth={1.75} />
+          </span>
+        ) : null}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {typeof count === "number" ? (
-          <span className="shrink-0 tabular-nums text-[11px] text-muted-subtle">
+          <span className="ui-nav-count shrink-0 tabular-nums text-[11px] text-muted-subtle">
             {count}
           </span>
         ) : null}
