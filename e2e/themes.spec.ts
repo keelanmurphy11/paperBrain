@@ -28,3 +28,18 @@ test("a look chosen in Settings applies at once and is remembered", async ({ pag
   await look("Paper").click();
   await expect(html).toHaveAttribute("data-theme", "paper");
 });
+
+test("Paper stays light on a device in dark mode, other looks follow it", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/login");
+  const statusBar = page.locator('meta[name="theme-color"]');
+  const cream = "rgb(246, 240, 228)";
+  await expect(page.locator("body")).toHaveCSS("background-color", cream);
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+  await expect(statusBar).toHaveAttribute("content", cream);
+
+  await page.evaluate(() => localStorage.setItem("paperbrain-theme", "focus"));
+  await page.reload();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(16, 16, 18)");
+  await expect(statusBar).toHaveAttribute("content", "rgb(16, 16, 18)");
+});
