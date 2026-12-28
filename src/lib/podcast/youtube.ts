@@ -47,7 +47,7 @@ export async function readVideo(videoId: string): Promise<Episode> {
   });
 }
 
-/** Search costs 100 of the 10,000 free units a day, so about 100 searches. */
+/** Google allows 100 free searches a day. */
 export async function searchYoutube(query: string): Promise<Episode[]> {
   const key = apiKey();
   if (!key) return [];

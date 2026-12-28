@@ -128,3 +128,15 @@ test("the browser asks Apple when Apple refuses the server", async ({ page }) =>
     page.getByRole("group", { name: "Which episode?" }).getByRole("button")
   ).toHaveCount(2);
 });
+
+test("a YouTube video is found by its name and channel", async ({ page }) => {
+  await newNote(page, "Heat");
+  await page.getByText("YouTube", { exact: true }).click();
+  await page.getByLabel("YouTube video").fill("David Roach heat training");
+  await makeNotes(page);
+  await page
+    .getByRole("group", { name: "Which video?" })
+    .getByRole("button", { name: /Q&A/ })
+    .click();
+  await expect(editor(page).getByText("David Roach: Heat Training Q&A")).toBeVisible({ timeout: 40_000 });
+});

@@ -5,6 +5,7 @@ const env = {
   NEXT_PUBLIC_SUPABASE_URL: BACKEND_URL,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "local-browser-tests-only",
   // Gemini and the podcast directories are played by e2e/fake-web.mjs.
+  YOUTUBE_API_KEY: "test",
   GEMINI_API_KEY: "local-browser-tests-only",
   NODE_OPTIONS: "--import=./e2e/fake-web.mjs",
 };
