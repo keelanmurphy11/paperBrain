@@ -1,3 +1,4 @@
+import { applyNoteOrder } from "@/lib/arrange";
 import type { Json, Note, NoteSummary, TipTapDoc } from "@/types";
 
 export const EMPTY_DOC: TipTapDoc = {
@@ -5,9 +6,11 @@ export const EMPTY_DOC: TipTapDoc = {
   content: [{ type: "paragraph" }],
 };
 
-export type NoteSortMode = "updated" | "created" | "title";
+/** "manual" is the order notes were dragged into. */
+export type NoteSortMode = "manual" | "updated" | "created" | "title";
 
 export const NOTE_SORT_LABELS: Record<NoteSortMode, string> = {
+  manual: "My order",
   updated: "Last edited",
   created: "Date created",
   title: "Title A–Z",
@@ -54,10 +57,13 @@ export function getFirstNoteImageSrc(
 
 export function sortNotes(
   notes: NoteSummary[],
-  mode: NoteSortMode
+  mode: NoteSortMode,
+  order: string[] = []
 ): NoteSummary[] {
   const next = [...notes];
   switch (mode) {
+    case "manual":
+      return applyNoteOrder(notes, order);
     case "created":
       return next.sort(
         (a, b) =>

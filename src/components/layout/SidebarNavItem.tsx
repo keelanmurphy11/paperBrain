@@ -3,8 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type DragEvent as ReactDragEvent, type ReactNode } from "react";
-import { NOTE_DRAG_MIME } from "@/hooks/use-folders";
+import type { ReactNode } from "react";
 import { useUiStore } from "@/store/ui";
 import { cn } from "@/lib/utils";
 
@@ -19,11 +18,8 @@ type SidebarNavItemProps = {
   /** Indent for nested folders (0 = root). */
   depth?: number;
   onNavigate?: () => void;
-  /** Enable dropping notes onto this row. */
-  dropFolderId?: string | null;
-  onDropNote?: (folderId: string, noteId: string) => void;
-  isDropTarget?: boolean;
-  onDropTargetChange?: (folderId: string | null) => void;
+  /** Lets notes be dropped onto this row, to move them to this folder. */
+  dropFolderId?: string;
   trailing?: ReactNode;
   leading?: ReactNode;
   onContextMenu?: (event: React.MouseEvent) => void;
@@ -31,7 +27,7 @@ type SidebarNavItemProps = {
 };
 
 /**
- * Quiet Apple Notes–style sidebar row: name + count, real route link, optional DnD.
+ * Quiet Apple Notes–style sidebar row: name + count, real route link.
  */
 export function SidebarNavItem({
   href,
@@ -43,16 +39,12 @@ export function SidebarNavItem({
   depth = 0,
   onNavigate,
   dropFolderId,
-  onDropNote,
-  isDropTarget,
-  onDropTargetChange,
   trailing,
   leading,
   onContextMenu,
   className,
 }: SidebarNavItemProps) {
   const pathname = usePathname();
-  const dropEnabled = Boolean(dropFolderId && onDropNote);
 
   function handleClick() {
     // Keep in-app back stack aligned with Next.js Link navigations
@@ -62,49 +54,22 @@ export function SidebarNavItem({
     onNavigate?.();
   }
 
-  function handleDragOver(event: ReactDragEvent) {
-    if (!dropEnabled || !dropFolderId) return;
-    if (![...event.dataTransfer.types].includes(NOTE_DRAG_MIME)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
-    onDropTargetChange?.(dropFolderId);
-  }
-
-  function handleDragLeave(event: ReactDragEvent) {
-    if (!dropEnabled || !dropFolderId) return;
-    if (event.currentTarget.contains(event.relatedTarget as Node)) return;
-    onDropTargetChange?.(null);
-  }
-
-  function handleDrop(event: ReactDragEvent) {
-    if (!dropEnabled || !dropFolderId || !onDropNote) return;
-    event.preventDefault();
-    const noteId = event.dataTransfer.getData(NOTE_DRAG_MIME);
-    if (noteId) onDropNote(dropFolderId, noteId);
-    else onDropTargetChange?.(null);
-  }
-
   return (
     <div
       className={cn(
         "ui-nav-item group relative flex min-h-9 items-center rounded-md transition-colors duration-fast ease-out",
-        isDropTarget
-          ? "bg-accent-subtle ring-1 ring-inset ring-accent/40"
-          : active
-            ? "bg-accent-subtle"
-            : "hover:bg-hover",
+        active ? "bg-accent-subtle" : "hover:bg-hover",
         className
       )}
       data-active={active || undefined}
+      data-drop-folder={dropFolderId}
       style={{ paddingLeft: 8 + depth * 12 }}
       onContextMenu={onContextMenu}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
     >
       {leading}
       <Link
         href={href}
+        draggable={false}
         onClick={handleClick}
         aria-current={active ? "page" : undefined}
         className={cn(

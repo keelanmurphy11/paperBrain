@@ -2,7 +2,7 @@
 
 import { CircleCheck, Folder as FolderIcon, Inbox, NotebookText, Trash2 } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { FolderTree } from "@/components/layout/FolderTree";
 import { SettingsMenu } from "@/components/layout/SettingsMenu";
 import { SidebarNavItem } from "@/components/layout/SidebarNavItem";
@@ -11,13 +11,11 @@ import {
   folderNoteCount,
   getChildFolders,
   useFolders,
-  useMoveNoteToFolder,
 } from "@/hooks/use-folders";
 import { useNotes } from "@/hooks/use-notes";
 import { useToReview } from "@/hooks/use-review";
 import { BIN_PATH, folderPath, HOME_PATH, REVIEW_PATH } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import { toast } from "@/store/toast";
 import { useUiStore } from "@/store/ui";
 import type { FolderId, NoteSummary } from "@/types";
 
@@ -48,13 +46,10 @@ export function Sidebar({
   const { data: queriedNotes = [] } = useNotes();
   const notes = notesProp ?? queriedNotes;
   const { data: folders = [] } = useFolders();
-  const moveNote = useMoveNoteToFolder();
   const { data: toReview = [] } = useToReview();
 
   const setMobileHomePane = useUiStore((s) => s.setMobileHomePane);
   const setLastFolderId = useUiStore((s) => s.setLastFolderId);
-
-  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
 
   const inbox = useMemo(
     () => folders.find((f) => f.is_inbox) ?? null,
@@ -73,24 +68,6 @@ export function Sidebar({
   const allNotesActive = pathname === "/" && !isMobileFolderList;
   const inboxActive = Boolean(inbox && activeFolderId === inbox.id);
   const inboxCount = inbox ? folderNoteCount(notes, inbox.id) : 0;
-
-  const handleDropOnFolder = useCallback(
-    async (folderId: string, noteId: string) => {
-      setDropTargetId(null);
-      const note = notes.find((n) => n.id === noteId);
-      if (!note || note.folder_id === folderId) return;
-      try {
-        await moveNote.mutateAsync({ noteId, folderId });
-      } catch (err) {
-        console.error("Failed to move note", err);
-        toast(
-          err instanceof Error ? err.message : "Couldn’t move note",
-          "error"
-        );
-      }
-    },
-    [moveNote, notes]
-  );
 
   return (
     <aside
@@ -148,9 +125,6 @@ export function Sidebar({
                   count={inboxCount}
                   active={inboxActive}
                   dropFolderId={inbox.id}
-                  onDropNote={handleDropOnFolder}
-                  isDropTarget={dropTargetId === inbox.id}
-                  onDropTargetChange={setDropTargetId}
                   onNavigate={() => {
                     setLastFolderId(inbox.id);
                     setMobileHomePane("folders");
@@ -168,9 +142,6 @@ export function Sidebar({
                           active={activeFolderId === child.id}
                           depth={1}
                           dropFolderId={child.id}
-                          onDropNote={handleDropOnFolder}
-                          isDropTarget={dropTargetId === child.id}
-                          onDropTargetChange={setDropTargetId}
                           onNavigate={() => {
                             setLastFolderId(child.id);
                             setMobileHomePane("folders");

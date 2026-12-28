@@ -46,8 +46,10 @@ export function AllNotesView() {
 
   return (
     <NotesCollectionView
+      folderId={null}
       title="All Notes"
       notes={filteredNotes}
+      unfilteredNotes={notes}
       isLoading={isLoading || (Boolean(selectedTagId) && tagFilterLoading)}
       isError={isError}
       errorMessage={error instanceof Error ? error.message : undefined}
