@@ -47,7 +47,7 @@ export function DeleteFolderDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/20 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onCancel();
@@ -76,7 +76,7 @@ export function DeleteFolderDialog({
         {hasNotes ? (
           <fieldset className="mt-4 space-y-2">
             <legend className="text-xs font-medium text-muted">
-              {noteCount} note{noteCount === 1 ? "" : "s"} in this folder
+              {noteCount} note{noteCount === 1 ? "" : "s"} in this folder and its subfolders
             </legend>
             <label className="flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-2 hover:bg-hover">
               <input

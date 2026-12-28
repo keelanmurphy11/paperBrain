@@ -210,7 +210,7 @@ function SimplifyDialog({
       aria-labelledby={headingId}
       onClose={onClose}
       className={cn(
-        "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] flex-col rounded-xl border border-border bg-surface p-0 text-foreground shadow-lg backdrop:bg-foreground/20 open:flex",
+        "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] flex-col rounded-xl border border-border bg-surface p-0 text-foreground shadow-lg backdrop:bg-black/35 open:flex",
         result ? "h-[calc(100dvh-2rem)] max-w-5xl" : "max-w-md"
       )}
     >

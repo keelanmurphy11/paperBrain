@@ -296,9 +296,10 @@ export function SidebarSearch({ children, className }: SidebarSearchProps) {
                 Nothing matched “{debouncedQuery}”
               </p>
               {scopeFolder ? (
-                <p className="mt-1 text-xs text-muted-subtle">
-                  in {scopeFolder.name}
-                </p>
+                <SearchEverywhere
+                  folderName={scopeFolder.name}
+                  onClick={() => setScopeFolderId(null)}
+                />
               ) : null}
             </div>
           ) : (
@@ -317,6 +318,28 @@ export function SidebarSearch({ children, className }: SidebarSearchProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/** A search in one folder found nothing: the way to search all notes. */
+function SearchEverywhere({
+  folderName,
+  onClick,
+}: {
+  folderName: string;
+  onClick: () => void;
+}) {
+  return (
+    <>
+      <p className="mt-1 text-xs text-muted-subtle">in {folderName}</p>
+      <button
+        type="button"
+        onClick={onClick}
+        className="mt-2 min-h-11 rounded-md px-3 text-sm font-medium text-accent transition-colors duration-fast ease-out hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
+      >
+        Search all notes
+      </button>
+    </>
   );
 }
 
@@ -507,6 +530,12 @@ export function MobileSearchOverlay({
             <p className="text-sm text-muted">
               Nothing matched “{debouncedQuery}”
             </p>
+            {scopeFolder ? (
+              <SearchEverywhere
+                folderName={scopeFolder.name}
+                onClick={() => setScopeFolderId(null)}
+              />
+            ) : null}
           </div>
         ) : (
           <SearchResultList
@@ -515,6 +544,7 @@ export function MobileSearchOverlay({
               showFolderLabel={!scopeFolderId}
               onSelect={handleSelect}
               onHighlight={setHighlight}
+              onOpenFolder={onClose}
             />
         )}
       </div>

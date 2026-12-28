@@ -1,3 +1,4 @@
+import { getNoteSaver } from "@/lib/note-sync";
 import { fetchNotes } from "@/lib/notes-api";
 import { fetchSourcesForNote } from "@/lib/sources-api";
 import { fetchTagsForNote } from "@/lib/tags-api";
@@ -166,6 +167,8 @@ export async function exportSingleNote(
 
 /** Export all notes as a zip mirroring the folder tree. */
 export async function exportAllNotesAsZip(): Promise<void> {
+  // The last few seconds of typing may not be in the database yet
+  await getNoteSaver().flushAll();
   const [notes, folders] = await Promise.all([fetchNotes(), fetchFolders()]);
   const zip = new JSZip();
 

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCreateNote, useNotes } from "@/hooks/use-notes";
 import { fuzzyMatchNotes, noteDisplayTitle } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
+import { toast } from "@/store/toast";
 
 type WikiLinkMenuProps = {
   editor: Editor;
@@ -16,6 +17,9 @@ type MatchRange = {
   to: number;
   query: string;
 };
+
+/** Width of the menu (w-64), to keep it on the page. */
+const MENU_WIDTH = 256;
 
 type Coords = {
   top: number;
@@ -100,7 +104,10 @@ export function WikiLinkMenu({ editor, currentNoteId }: WikiLinkMenuProps) {
       const base = root.getBoundingClientRect();
       const nextCoords: Coords = {
         top: start.bottom - base.top + 6,
-        left: Math.max(0, start.left - base.left),
+        left: Math.max(
+          0,
+          Math.min(start.left - base.left, base.width - MENU_WIDTH)
+        ),
       };
       setCoords((prev) => (coordsEquals(prev, nextCoords) ? prev : nextCoords));
     } catch {
@@ -183,6 +190,7 @@ export function WikiLinkMenu({ editor, currentNoteId }: WikiLinkMenuProps) {
         setMatch(null);
       } catch (err) {
         console.error("Failed to insert note link", err);
+        toast("Couldn’t create note. Try again.", "error");
       } finally {
         setBusy(false);
       }

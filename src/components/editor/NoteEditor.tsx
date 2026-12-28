@@ -26,8 +26,8 @@ import { useNoteSources } from "@/hooks/use-sources";
 import { collectNoteLinkIdsFromContent } from "@/components/editor/extensions/note-link";
 import { hasResult, registerOpenNote, withResult } from "@/lib/podcast/add-to-note";
 import type { NoteResult } from "@/lib/podcast/types";
+import { registerOpenEditor } from "@/lib/late-images";
 import { exportSingleNote } from "@/lib/export-notes";
-import { folderPath, HOME_PATH } from "@/lib/navigation";
 import type { SaveState } from "@/lib/note-saver";
 import { getNoteSaver } from "@/lib/note-sync";
 import {
@@ -42,71 +42,32 @@ import { useUiStore } from "@/store/ui";
 import type { Note, Source, TipTapDoc } from "@/types";
 import { cn } from "@/lib/utils";
 import type { Editor, JSONContent } from "@tiptap/react";
-import { useRouter } from "next/navigation";
 
 type NoteEditorProps = {
-  note: Note | null;
+  note: Note;
   /** False while checking for a newer version of the note. */
   editable?: boolean;
   onBack?: () => void;
+  /** The note is on its way to the bin, so leave the page. */
+  onDeleted: () => void;
   showBack?: boolean;
   className?: string;
-  onCreateNote?: () => void;
 };
 
-export function NoteEditor({
-  note,
-  editable = true,
-  onBack,
-  showBack = false,
-  className,
-  onCreateNote,
-}: NoteEditorProps) {
-  if (!note) {
-    return (
-      <section
-        className={cn("flex h-full min-h-0 flex-col bg-surface", className)}
-      >
-        {showBack && onBack ? (
-          <MobileBackHeader onBack={onBack} label="Back" />
-        ) : null}
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-editor px-4 pb-24 pt-6 md:px-12 md:pt-14">
-            <EmptyEditorState onCreateNote={onCreateNote} />
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <NoteEditorInner
-      key={note.id}
-      note={note}
-      editable={editable}
-      onBack={onBack}
-      showBack={showBack}
-      className={className}
-    />
-  );
+export function NoteEditor(props: NoteEditorProps) {
+  return <NoteEditorInner key={props.note.id} {...props} />;
 }
 
 function NoteEditorInner({
   note,
-  editable,
+  editable = true,
   onBack,
+  onDeleted,
   showBack = false,
   className,
-}: {
-  note: Note;
-  editable: boolean;
-  onBack?: () => void;
-  showBack?: boolean;
-  className?: string;
-}) {
+}: NoteEditorProps) {
   const focusTitleOnOpen = useUiStore((s) => s.focusTitleOnOpen);
   const consumeFocusTitle = useUiStore((s) => s.consumeFocusTitle);
-  const router = useRouter();
   const { openNote } = useAppNav();
 
   const moveToBin = useMoveNoteToBin();
@@ -230,6 +191,12 @@ function NoteEditorInner({
     [note.id]
   );
 
+  useEffect(() => {
+    if (editorReady && editorRef.current) {
+      return registerOpenEditor(note.id, editorRef.current);
+    }
+  }, [note.id, editorReady]);
+
   // Leaving the note: save without the usual pause
   useEffect(() => {
     const id = note.id;
@@ -249,7 +216,7 @@ function NoteEditorInner({
   function handleTitleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter") {
       event.preventDefault();
-      editorRef.current?.commands.focus("end");
+      editorRef.current?.commands.focus("start");
     }
   }
 
@@ -262,8 +229,14 @@ function NoteEditorInner({
   useLayoutEffect(() => {
     const el = titleRef.current;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    const fit = () => {
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    fit();
+    // A narrower window can put the title on more lines
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
   }, [title]);
 
   function handleSourceCreated(source: Source) {
@@ -283,7 +256,7 @@ function NoteEditorInner({
 
   function handleDelete() {
     moveToBin.mutate(note.id);
-    router.replace(note.folder_id ? folderPath(note.folder_id) : HOME_PATH);
+    onDeleted();
   }
 
   async function handleExport() {
@@ -495,26 +468,6 @@ function OtherVersionNotice({
           Dismiss
         </button>
       </div>
-    </div>
-  );
-}
-
-function EmptyEditorState({ onCreateNote }: { onCreateNote?: () => void }) {
-  return (
-    <div className="select-none py-8">
-      <p className="text-title text-muted-subtle/70">Nothing selected</p>
-      <p className="mt-3 max-w-sm text-body text-muted-subtle/70">
-        Select a note from the list, or create one to start writing.
-      </p>
-      {onCreateNote ? (
-        <button
-          type="button"
-          onClick={onCreateNote}
-          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-white transition-colors duration-fast ease-out hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-        >
-          New note
-        </button>
-      ) : null}
     </div>
   );
 }

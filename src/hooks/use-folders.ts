@@ -149,6 +149,18 @@ export function folderNoteCount(notes: NoteSummary[], folderId: FolderId): numbe
   return notes.filter((n) => n.folder_id === folderId).length;
 }
 
+/** Notes in a folder and its subfolders, which are all affected by deleting it. */
+export function folderTreeNoteCount(
+  notes: NoteSummary[],
+  folders: Folder[],
+  folderId: FolderId
+): number {
+  return getChildFolders(folders, folderId).reduce(
+    (sum, child) => sum + folderNoteCount(notes, child.id),
+    folderNoteCount(notes, folderId)
+  );
+}
+
 /** Notes sitting in Inbox (the default landing place for unsorted work). */
 export function inboxUnfiledCount(notes: NoteSummary[], folders: Folder[]): number {
   const inbox = folders.find((f) => f.is_inbox);

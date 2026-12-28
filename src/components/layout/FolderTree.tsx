@@ -24,6 +24,7 @@ import { useArrangeFolders } from "@/hooks/use-arrange";
 import { useDragList } from "@/hooks/use-drag-list";
 import {
   folderNoteCount,
+  folderTreeNoteCount,
   getChildFolders,
   getRootFolders,
   useCreateFolder,
@@ -33,7 +34,7 @@ import {
 } from "@/hooks/use-folders";
 import { placeFolder, type FolderRow } from "@/lib/arrange";
 import { DRAG_DWELL_EVENT } from "@/lib/drag/drag-list";
-import type { DeleteFolderMode } from "@/lib/folders-api";
+import { folderErrorMessage, type DeleteFolderMode } from "@/lib/folders-api";
 import { folderPath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { toast } from "@/store/toast";
@@ -207,7 +208,7 @@ export function FolderTree({
       } catch (err) {
         console.error("Failed to create folder", err);
         toast(
-          err instanceof Error ? err.message : "Couldn’t create folder",
+          folderErrorMessage(err, "Couldn’t create folder"),
           "error"
         );
       }
@@ -233,7 +234,7 @@ export function FolderTree({
       } catch (err) {
         console.error("Failed to rename folder", err);
         toast(
-          err instanceof Error ? err.message : "Couldn’t rename folder",
+          folderErrorMessage(err, "Couldn’t rename folder"),
           "error"
         );
       }
@@ -254,7 +255,7 @@ export function FolderTree({
       } catch (err) {
         console.error("Failed to delete folder", err);
         toast(
-          err instanceof Error ? err.message : "Couldn’t delete folder",
+          folderErrorMessage(err, "Couldn’t delete folder"),
           "error"
         );
       }
@@ -342,7 +343,7 @@ export function FolderTree({
             setMenu(null);
             setPendingDelete({
               folder: menuFolder,
-              noteCount: folderNoteCount(notes, menuFolder.id),
+              noteCount: folderTreeNoteCount(notes, folders, menuFolder.id),
             });
           }}
         />

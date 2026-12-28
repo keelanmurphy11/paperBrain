@@ -9,6 +9,8 @@ export function folderPath(folderId: string): string {
 }
 
 export const HOME_PATH = "/";
+/** Key in the browser's history state for the pane shown at HOME_PATH on a phone. */
+export const HOME_PANE_STATE = "paperbrainHomePane";
 export const SEARCH_PATH = "/search";
 export const REVIEW_PATH = "/review";
 export const BIN_PATH = "/bin";

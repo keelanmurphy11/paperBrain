@@ -65,6 +65,21 @@ export async function ensureInboxFolder(): Promise<Folder> {
   return data as Folder;
 }
 
+/** `name`, or "name 2" and so on when a folder beside it already has that name. */
+export function freeFolderName(name: string, siblings: string[]): string {
+  const taken = new Set(siblings.map((sibling) => sibling.trim().toLowerCase()));
+  let free = name;
+  for (let n = 2; taken.has(free.toLowerCase()); n++) free = `${name} ${n}`;
+  return free;
+}
+
+/** What to tell the person when saving a folder failed. */
+export function folderErrorMessage(error: unknown, fallback: string): string {
+  return (error as { code?: string } | null)?.code === "23505"
+    ? "There’s already a folder with that name there"
+    : fallback;
+}
+
 export type CreateFolderOptions = {
   name: string;
   parentId?: FolderId | null;
@@ -102,27 +117,24 @@ export async function createFolder(
     }
   }
 
-  let position = options.position;
-  if (position === undefined) {
-    const query = supabase
-      .from("folders")
-      .select("position")
-      .eq("user_id", user.id)
-      .order("position", { ascending: false })
-      .limit(1);
-
-    const { data: siblings, error: sibError } = options.parentId
-      ? await query.eq("parent_id", options.parentId)
-      : await query.is("parent_id", null);
-
-    if (sibError) throw sibError;
-    position = (siblings?.[0]?.position ?? -1) + 1;
-  }
+  const query = supabase
+    .from("folders")
+    .select("name, position")
+    .eq("user_id", user.id)
+    .order("position", { ascending: false });
+  const { data: siblings, error: sibError } = options.parentId
+    ? await query.eq("parent_id", options.parentId)
+    : await query.is("parent_id", null);
+  if (sibError) throw sibError;
+  const position = options.position ?? (siblings[0]?.position ?? -1) + 1;
 
   const { data, error } = await supabase
     .from("folders")
     .insert({
-      name,
+      name: freeFolderName(
+        name,
+        siblings.map((sibling) => sibling.name as string)
+      ),
       user_id: user.id,
       parent_id: options.parentId ?? null,
       position,

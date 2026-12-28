@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { notesQueryKey } from "@/hooks/use-notes";
 import { toReviewQueryKey } from "@/hooks/use-review";
 import { sourcesQueryKey } from "@/hooks/use-sources";
 import { noteTagsQueryKey, tagsQueryKey } from "@/hooks/use-tags";
@@ -9,6 +10,7 @@ import { addToNote } from "@/lib/podcast/add-to-note";
 import { continueJob, fetchJobs } from "@/lib/podcast/client";
 import type { PodcastJob } from "@/lib/podcast/types";
 import { toast } from "@/store/toast";
+import type { NoteSummary } from "@/types";
 
 export const podcastJobsQueryKey = ["podcast-jobs"] as const;
 
@@ -34,11 +36,17 @@ export function needsNudge(job: PodcastJob, now: number): boolean {
 }
 
 export function usePodcastJobs() {
+  const queryClient = useQueryClient();
+  // A note in the bin takes its summary once it is restored; don't ask until then
+  const isGone = (job: PodcastJob) => {
+    const notes = queryClient.getQueryData<NoteSummary[]>(notesQueryKey);
+    return Boolean(notes && !notes.some((note) => note.id === job.note_id));
+  };
   return useQuery({
     queryKey: podcastJobsQueryKey,
     queryFn: fetchJobs,
     refetchInterval: (query) =>
-      query.state.data?.some((job) => isActive(job) || isUnadded(job)) ? POLL_MS : false,
+      query.state.data?.some((job) => isActive(job) || (isUnadded(job) && !isGone(job))) ? POLL_MS : false,
   });
 }
 

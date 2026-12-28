@@ -38,7 +38,7 @@ export function useNotesBeingBinned(): NoteId[] {
 
 /** Everything besides the note list that shows or leaves out binned notes. */
 export function refreshAfterBinChange(queryClient: QueryClient) {
-  for (const queryKey of [binQueryKey, ["to-review"], ["search"], ["backlinks"]]) {
+  for (const queryKey of [binQueryKey, ["to-review"], ["search"], ["backlinks"], ["podcast-jobs"]]) {
     void queryClient.invalidateQueries({ queryKey });
   }
 }

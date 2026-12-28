@@ -1,5 +1,5 @@
 import {
-  decodeBasicHtmlEntities,
+  extractPageTitle,
   isSafePublicHttpUrl,
   normalizeUrl,
 } from "@/lib/url";
@@ -9,25 +9,6 @@ export const runtime = "nodejs";
 type FetchTitleBody = {
   url?: string;
 };
-
-function extractTitle(html: string): string | null {
-  const ogMatch = html.match(
-    /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["'][^>]*>/i
-  ) ?? html.match(
-    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["'][^>]*>/i
-  );
-
-  if (ogMatch?.[1]) {
-    return decodeBasicHtmlEntities(ogMatch[1]).trim() || null;
-  }
-
-  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  if (titleMatch?.[1]) {
-    return decodeBasicHtmlEntities(titleMatch[1]).replace(/\s+/g, " ").trim() || null;
-  }
-
-  return null;
-}
 
 export async function POST(request: Request) {
   let body: FetchTitleBody;
@@ -78,7 +59,7 @@ export async function POST(request: Request) {
     const buffer = await response.arrayBuffer();
     const limited = buffer.byteLength > 512_000 ? buffer.slice(0, 512_000) : buffer;
     const html = new TextDecoder("utf-8", { fatal: false }).decode(limited);
-    const title = extractTitle(html);
+    const title = extractPageTitle(html);
 
     return Response.json({ title });
   } catch {
