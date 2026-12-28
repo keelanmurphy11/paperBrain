@@ -29,7 +29,7 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Anon / public API key |
 | `GEMINI_API_KEY` | For summaries | Free key from [Google AI Studio](https://aistudio.google.com/apikey). Server only: never prefix it with `NEXT_PUBLIC_` |
-| `YOUTUBE_API_KEY` | No | YouTube Data API key. Lets podcasts be found on YouTube by name when Apple's directory doesn't have them |
+| `YOUTUBE_API_KEY` | No | YouTube Data API key. YouTube Data API key (free, 100 searches a day). Needed to find YouTube videos by name |
 | `SUPABASE_ACCESS_TOKEN` | No | Personal access token for CLI (`supabase db push`) |
 
 ## Database setup

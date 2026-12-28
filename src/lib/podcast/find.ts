@@ -31,6 +31,35 @@ export async function findEpisode(input: string): Promise<FindResult> {
   };
 }
 
+/** Work out which YouTube video a link, or a name and channel, means. */
+export async function findVideo(input: string): Promise<FindResult> {
+  if (findUrl(input)) return findEpisode(input);
+  if (!canSearchYoutube()) {
+    // Many talks on YouTube are podcasts too, and those can be found without a key.
+    const found = await findEpisode(input);
+    return found.episodes.length ? { ...found, certain: false } : { ...found, message: NO_YOUTUBE_KEY };
+  }
+  const videos = await searchYoutube(input).catch((error) => {
+    console.error("Searching YouTube failed", error);
+    throw new PodcastError(
+      "YouTube wouldn’t search just now. The day’s 100 free searches may be used up. Paste the link instead."
+    );
+  });
+  const asked = input.replace(/\b(?:youtube|video|channel)\b/gi, " ").trim() || input;
+  // YouTube's own order decides between equally good names.
+  const ranked = rank(videos, (video) => coverage(asked, `${video.show ?? ""} ${video.title}`));
+  const found = decide(ranked, 0.99);
+  return {
+    ...found,
+    message: found.episodes.length
+      ? undefined
+      : "YouTube found nothing by that name. Check the spelling, or paste the link.",
+  };
+}
+
+const NO_YOUTUBE_KEY =
+  "YouTube can’t be searched by name until YOUTUBE_API_KEY is added in Vercel. Paste the link for now.";
+
 async function fromLink(link: Link): Promise<FindResult> {
   switch (link.site) {
     case "youtube":

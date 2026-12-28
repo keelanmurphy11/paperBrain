@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withAppleRelay } from "@/lib/podcast/apple";
-import { findEpisode } from "@/lib/podcast/find";
+import { findEpisode, findVideo } from "@/lib/podcast/find";
 
 /** Hosts this app may ask, answered from memory. Anything else fails the test. */
 type Answer = object | string | number;
@@ -203,5 +203,40 @@ describe("finding an episode", () => {
 
   it("never follows a link to a private address", async () => {
     await expect(findEpisode("http://169.254.169.254/latest/meta")).rejects.toThrow(/Couldn’t read/);
+  });
+});
+
+describe("finding a YouTube video by name", () => {
+  const video = (id: string, title: string, channelTitle: string) => ({
+    id: id.padEnd(11, "x"),
+    snippet: { title, channelTitle, publishedAt: "2026-01-05T08:00:00Z" },
+    contentDetails: { duration: "PT20M" },
+  });
+  const youtube = (...items: ReturnType<typeof video>[]) => {
+    vi.stubEnv("YOUTUBE_API_KEY", "test");
+    on("youtube/v3/search", { items: items.map(({ id }) => ({ id: { videoId: id } })) });
+    on("youtube/v3/videos", { items });
+  };
+
+  it("goes ahead when one video has every word asked for", async () => {
+    youtube(video("a", "Running news", "Other"), video("b", "Heat Training Explained", "David Roach"));
+    const found = await findVideo("David Roach heat training YouTube video");
+    expect(found).toMatchObject({ certain: true, episodes: [{ title: "Heat Training Explained", seconds: 1200 }] });
+  });
+
+  it("asks when several fit", async () => {
+    youtube(video("a", "Heat Training", "David Roach"), video("b", "Heat Training Q&A", "David Roach"));
+    const found = await findVideo("David Roach heat training");
+    expect(found.certain).toBe(false);
+    expect(found.episodes.map(({ title }) => title)).toEqual(["Heat Training", "Heat Training Q&A"]);
+  });
+
+  it("says what to do without a key, or when YouTube refuses", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    on("itunes.apple.com", { results: [] });
+    expect((await findVideo("David Roach heat training")).message).toMatch(/YOUTUBE_API_KEY/);
+    vi.stubEnv("YOUTUBE_API_KEY", "test");
+    on("youtube/v3/search", 403);
+    await expect(findVideo("David Roach heat training")).rejects.toThrow(/Paste the link/);
   });
 });
