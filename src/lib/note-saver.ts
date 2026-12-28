@@ -33,7 +33,9 @@ export type SaverBackend = {
   /** Save over the expected version only. Null when that version is gone. */
   update(draft: NoteDraft): Promise<Note | null>;
   fetch(noteId: string): Promise<Note | null>;
-  /** Put a note back that was deleted elsewhere. */
+  /** Take a note out of the bin. Null when it isn't there. */
+  restore(noteId: string): Promise<Note | null>;
+  /** Put a note back that was deleted for good elsewhere. */
   recreate(draft: NoteDraft): Promise<Note>;
   /** Save another device's version as a new note. Safe to repeat. */
   createCopy(id: string, note: Note): Promise<{ title: string }>;
@@ -276,12 +278,16 @@ export class NoteSaver {
     const saved = await withTimeout(this.backend.update(draft));
     if (saved) return saved;
 
-    const remote = await withTimeout(this.backend.fetch(noteId));
+    let remote = await withTimeout(this.backend.fetch(noteId));
     if (this.deleting.has(noteId) || !this.drafts.has(noteId)) return null;
     if (!remote) {
-      const note = await withTimeout(this.backend.recreate(draft));
+      // Deleted on another device, but these edits are newer
+      remote = await withTimeout(this.backend.restore(noteId));
+      const recreated = remote
+        ? null
+        : await withTimeout(this.backend.recreate(draft));
       this.emit({ type: "recreated", noteId });
-      return note;
+      if (!remote) return recreated;
     }
     if (sameVersion(remote, draft)) return remote;
     // Moving a note to another folder also changes its version, but not its text

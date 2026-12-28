@@ -6,12 +6,13 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useNotesBeingBinned } from "@/hooks/use-bin";
+import { clearOldBin } from "@/lib/bin-api";
 import { getNoteSaver, onDetailsChanged } from "@/lib/note-sync";
 import { toNoteSummary } from "@/lib/notes";
 import {
   createNote,
-  deleteNote,
   fetchNote,
   fetchNoteList,
   fetchNotesByIds,
@@ -34,9 +35,18 @@ const RECENT_NOTES = 20;
 
 /** Every note, without its content. Use useNote for one note in full. */
 export function useNotes() {
+  const leaving = useNotesBeingBinned();
+  const select = useCallback(
+    (notes: NoteSummary[]) =>
+      leaving.length > 0
+        ? notes.filter((note) => !leaving.includes(note.id))
+        : notes,
+    [leaving]
+  );
   return useQuery({
     queryKey: notesQueryKey,
     queryFn: fetchNoteList,
+    select,
   });
 }
 
@@ -73,22 +83,6 @@ export function useCreateNote() {
     mutationFn: (options: CreateNoteOptions | void) =>
       createNote(options ?? {}),
     onSuccess: (note) => cacheNote(queryClient, note),
-  });
-}
-
-export function useDeleteNote() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) =>
-      getNoteSaver().whileDeleting(id, () => deleteNote(id)),
-    onSuccess: (_data, id) => {
-      void queryClient.cancelQueries({ queryKey: noteQueryKey(id) });
-      queryClient.setQueryData<Note | null>(noteQueryKey(id), null);
-      queryClient.setQueryData<NoteSummary[]>(notesQueryKey, (prev) =>
-        prev?.filter((n) => n.id !== id)
-      );
-    },
   });
 }
 
@@ -154,6 +148,12 @@ export function useNoteSync() {
       document.removeEventListener("visibilitychange", flush);
     };
   }, [queryClient]);
+
+  useEffect(() => {
+    clearOldBin().catch(() => {
+      // Tried again the next time the app opens; the bin hides them already
+    });
+  }, []);
 
   useEffect(() => {
     if (!listLoaded) return;

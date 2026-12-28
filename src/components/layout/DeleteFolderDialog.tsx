@@ -2,6 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { BIN_DAYS } from "@/lib/bin-api";
 import type { DeleteFolderMode } from "@/lib/folders-api";
 import { cn } from "@/lib/utils";
 
@@ -96,14 +97,14 @@ export function DeleteFolderDialog({
               <input
                 type="radio"
                 name="delete-folder-mode"
-                checked={mode === "delete_notes"}
-                onChange={() => setMode("delete_notes")}
+                checked={mode === "bin_notes"}
+                onChange={() => setMode("bin_notes")}
                 className="mt-0.5 accent-[var(--color-accent)]"
               />
               <span className="text-sm text-foreground">
                 Delete notes too
                 <span className="mt-0.5 block text-xs text-muted-subtle">
-                  Permanently deletes contained notes
+                  They stay in the bin for {BIN_DAYS} days
                 </span>
               </span>
             </label>

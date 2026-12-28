@@ -41,7 +41,7 @@ function NotePageInner({ noteId }: NotePageClientProps) {
   // Edits still on this device open even if the note itself can't be loaded
   const draft = draftsReady ? getNoteSaver().pending(noteId) : null;
   const note = query.data ?? draft?.base ?? null;
-  const noteMissing = draftsReady && query.isSuccess && !note;
+  const noteMissing = draftsReady && query.isSuccess && !query.isFetching && !note;
   const loadFailed = !note && query.isError;
 
   // Typing into an old copy would clash with newer edits, so look first

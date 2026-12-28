@@ -11,7 +11,6 @@ import {
 import { AddSourceForm } from "@/components/editor/AddSourceForm";
 import { SummariseSource } from "@/components/podcast/SummariseSource";
 import { BacklinksSection } from "@/components/editor/BacklinksSection";
-import { DeleteNoteDialog } from "@/components/editor/DeleteNoteDialog";
 import { InsertImageButton } from "@/components/editor/InsertImageButton";
 import { NoteFolderBreadcrumb } from "@/components/editor/NoteFolderBreadcrumb";
 import { NoteTags } from "@/components/editor/NoteTags";
@@ -20,8 +19,9 @@ import { NoteReviewBar } from "@/components/review/NoteReviewBar";
 import { SimplifyNote } from "@/components/review/SimplifyNote";
 import { MobileBackHeader } from "@/components/layout/MobileBackHeader";
 import { useAppNav } from "@/hooks/use-app-nav";
+import { useMoveNoteToBin } from "@/hooks/use-bin";
 import { useFolders } from "@/hooks/use-folders";
-import { useDeleteNote, useSaveState } from "@/hooks/use-notes";
+import { useSaveState } from "@/hooks/use-notes";
 import { useNoteSources } from "@/hooks/use-sources";
 import { collectNoteLinkIdsFromContent } from "@/components/editor/extensions/note-link";
 import { hasResult, registerOpenNote, withResult } from "@/lib/podcast/add-to-note";
@@ -109,7 +109,7 @@ function NoteEditorInner({
   const router = useRouter();
   const { openNote } = useAppNav();
 
-  const deleteNote = useDeleteNote();
+  const moveToBin = useMoveNoteToBin();
   const { data: folders = [] } = useFolders();
   const { data: sources = [], isFetchedAfterMount: sourcesLoaded } =
     useNoteSources(note.id);
@@ -131,7 +131,6 @@ function NoteEditorInner({
     };
   });
   const [title, setTitle] = useState(initial.title);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [addSourceOpen, setAddSourceOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [editorReady, setEditorReady] = useState(false);
@@ -282,15 +281,9 @@ function NoteEditorInner({
       .run();
   }
 
-  async function handleConfirmDelete() {
-    try {
-      const folderId = note.folder_id;
-      await deleteNote.mutateAsync(note.id);
-      setConfirmDelete(false);
-      router.replace(folderId ? folderPath(folderId) : HOME_PATH);
-    } catch {
-      toast("Couldn’t delete note", "error");
-    }
+  function handleDelete() {
+    moveToBin.mutate(note.id);
+    router.replace(note.folder_id ? folderPath(note.folder_id) : HOME_PATH);
   }
 
   async function handleExport() {
@@ -346,7 +339,7 @@ function NoteEditorInner({
           </button>
           <button
             type="button"
-            onClick={() => setConfirmDelete(true)}
+            onClick={handleDelete}
             aria-label="Delete note"
             className="flex size-11 items-center justify-center rounded-lg text-muted-subtle transition-colors duration-fast ease-out hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
           >
@@ -433,14 +426,6 @@ function NoteEditorInner({
           <BacklinksSection noteId={note.id} />
         </div>
       </div>
-
-      <DeleteNoteDialog
-        open={confirmDelete}
-        noteTitle={title}
-        busy={deleteNote.isPending}
-        onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => void handleConfirmDelete()}
-      />
     </section>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, Folder as FolderIcon, Inbox, NotebookText } from "lucide-react";
+import { CircleCheck, Folder as FolderIcon, Inbox, NotebookText, Trash2 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { FolderTree } from "@/components/layout/FolderTree";
@@ -15,7 +15,7 @@ import {
 } from "@/hooks/use-folders";
 import { useNotes } from "@/hooks/use-notes";
 import { useToReview } from "@/hooks/use-review";
-import { folderPath, HOME_PATH, REVIEW_PATH } from "@/lib/navigation";
+import { BIN_PATH, folderPath, HOME_PATH, REVIEW_PATH } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { toast } from "@/store/toast";
 import { useUiStore } from "@/store/ui";
@@ -195,6 +195,12 @@ export function Sidebar({
       </SidebarSearch>
 
       <div className="shrink-0 border-t border-border-subtle px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <SidebarNavItem
+          href={BIN_PATH}
+          label="Bin"
+          icon={Trash2}
+          active={pathname.startsWith(BIN_PATH)}
+        />
         <SettingsMenu />
       </div>
     </aside>

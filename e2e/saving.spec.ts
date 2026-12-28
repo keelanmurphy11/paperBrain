@@ -158,7 +158,6 @@ test("deleting a note with unsaved edits doesn't bring it back", async ({ browse
   await writeNote(page, title, "Text.");
   await typeAtEnd(page, " More");
   await page.getByRole("button", { name: "Delete note" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /^delete/i }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/note/"));
   await page.waitForTimeout(2000);
   await page.reload();
