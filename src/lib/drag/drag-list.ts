@@ -17,6 +17,7 @@ export type DragListConfig = {
   layout: "list" | "wrap" | "tree";
   /** Whether rows can be dropped on folders elsewhere on the page. */
   dropsOnFolders?: boolean;
+  canStart?: (row: HTMLElement) => boolean;
   canDropOn?: (id: string, target: HTMLElement) => boolean;
   onStart?: (id: string, touch: boolean) => void;
   /** Must update the page before returning (flushSync), or the rows flash. */
@@ -551,6 +552,7 @@ export function attachDragList(
     if (drag || settling || from.closest("[data-no-drag], input, textarea")) return;
     const item = from.closest<HTMLElement>("[data-sort-id]");
     if (!item || item.parentElement !== container) return;
+    if (getConfig().canStart?.(item) === false) return;
     press = {
       item,
       id: item.dataset.sortId!,

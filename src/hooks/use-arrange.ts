@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { foldersQueryKey, useMoveNoteToFolder } from "@/hooks/use-folders";
+import { notesQueryKey } from "@/hooks/use-notes";
 import { arrangeFolders, type FolderArrangement } from "@/lib/arrange";
 import {
   fetchNoteOrders,
@@ -11,7 +12,7 @@ import {
   type NoteOrders,
 } from "@/lib/arrange-api";
 import { toast } from "@/store/toast";
-import type { Folder, FolderId } from "@/types";
+import type { Folder, FolderId, NoteSummary } from "@/types";
 
 const noteOrdersQueryKey = ["note-orders"] as const;
 
@@ -78,23 +79,34 @@ export function useArrangeFolders() {
   );
 }
 
-/** Move a note to a folder and say so. */
+/** Move a note to a folder and say so, with a way back. */
 export function useMoveNote() {
   const queryClient = useQueryClient();
   const { mutateAsync } = useMoveNoteToFolder();
 
   return useCallback(
     async (noteId: string, folderId: FolderId) => {
+      const from = queryClient
+        .getQueryData<NoteSummary[]>(notesQueryKey)
+        ?.find((n) => n.id === noteId)?.folder_id;
       const name = queryClient
         .getQueryData<Folder[]>(foldersQueryKey)
         ?.find((f) => f.id === folderId)?.name;
-      try {
-        await mutateAsync({ noteId, folderId });
-        toast(name ? `Moved to ${name}` : "Moved", "success");
-      } catch (error) {
-        console.error("Failed to move note", error);
-        toast(error instanceof Error ? error.message : "Couldn’t move note", "error");
-      }
+      const move = async (to: FolderId) => {
+        try {
+          await mutateAsync({ noteId, folderId: to });
+          return true;
+        } catch (error) {
+          console.error("Failed to move note", error);
+          toast(error instanceof Error ? error.message : "Couldn’t move note", "error");
+          return false;
+        }
+      };
+      if (!(await move(folderId))) return;
+      toast(name ? `Moved to ${name}` : "Moved", "success", {
+        key: "move",
+        action: from ? { label: "Undo", run: () => void move(from) } : undefined,
+      });
     },
     [mutateAsync, queryClient]
   );

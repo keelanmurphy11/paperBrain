@@ -1,4 +1,5 @@
 import { createStore, del, set, values } from "idb-keyval";
+import { restoreFromBin } from "@/lib/bin-api";
 import { formatNoteDate } from "@/lib/format";
 import { syncOutgoingLinks } from "@/lib/links-api";
 import { NoteSaver, type DraftStore, type SaverBackend } from "@/lib/note-saver";
@@ -47,6 +48,7 @@ export function createBackend(
       }),
 
     fetch: fetchNote,
+    restore: restoreFromBin,
 
     async recreate(draft) {
       const { data, error } = await createClient().auth.getUser();

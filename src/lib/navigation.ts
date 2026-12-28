@@ -11,6 +11,7 @@ export function folderPath(folderId: string): string {
 export const HOME_PATH = "/";
 export const SEARCH_PATH = "/search";
 export const REVIEW_PATH = "/review";
+export const BIN_PATH = "/bin";
 
 /** Destination for a search result's folder chip / scoped-folder navigation. */
 export function searchFolderDestination(folderId: string): string {

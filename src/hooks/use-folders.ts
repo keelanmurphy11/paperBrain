@@ -15,6 +15,7 @@ import {
   type CreateFolderOptions,
   type DeleteFolderMode,
 } from "@/lib/folders-api";
+import { refreshAfterBinChange } from "@/hooks/use-bin";
 import { cacheNote, noteQueryKey, notesQueryKey } from "@/hooks/use-notes";
 import type { Folder, FolderId, Note, NoteSummary } from "@/types";
 
@@ -72,6 +73,7 @@ export function useDeleteFolder() {
       mode: DeleteFolderMode;
     }) => deleteFolder(id, mode),
     onSuccess: async () => {
+      refreshAfterBinChange(queryClient);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: foldersQueryKey }),
         queryClient.invalidateQueries({ queryKey: notesQueryKey }),

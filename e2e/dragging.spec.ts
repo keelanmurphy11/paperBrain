@@ -176,6 +176,9 @@ test("a note is dropped into a subfolder", async ({ page }) => {
   await expect(page.getByText("Moved to Legs")).toBeVisible();
   await expect.poll(() => noteTitles(page)).toEqual(["Drag one", "Drag three", "Drag four"]);
   await expect(chip).toContainText("1");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => noteTitles(page)).toHaveLength(4);
 });
 
 test("subfolders are reordered on the folder's page", async ({ page }) => {
@@ -282,4 +285,42 @@ test("on a phone, a quick move scrolls the list instead of dragging", async ({ p
   );
   expect(scrolled).toBeGreaterThan(50);
   expect(await noteTitles(page)).toEqual(["Drag one", "Drag two", "Drag three", "Drag four"]);
+});
+
+test("on a phone, swiping and dragging work on the same rows", async ({ page }, info) => {
+  test.skip(info.project.name !== "iphone");
+  const { gym } = await setUp(page);
+  await page.goto(`/folder/${gym.id}`);
+  const row = noteRow(page, "Drag two");
+  const remove = row.getByRole("button", { name: /^Delete/ });
+  const hand = await pointer(page);
+  const at = await centre(row);
+  const right = { x: at.x + 150, y: at.y };
+
+  // A quick move to the left is a swipe, and an open row can't be picked up
+  await hand.down(right.x, right.y);
+  await glide(page, hand, right, { x: right.x - 110, y: right.y });
+  await page.waitForTimeout(100);
+  await hand.up();
+  await expect(remove).toBeVisible();
+  await expect(page.locator(".drag-overlay")).toHaveCount(0);
+  await hand.down(at.x, at.y);
+  await hand.hold();
+  await expect(page.locator(".drag-overlay")).toHaveCount(0);
+  await hand.up();
+  await expect(remove).toBeHidden();
+  await page.waitForTimeout(350);
+
+  // Held first, the same move to the left drags and never uncovers Delete
+  await hand.down(right.x, right.y);
+  await hand.hold();
+  await glide(page, hand, right, { x: right.x - 110, y: right.y });
+  await expect(page.locator(".drag-overlay")).toHaveCount(1);
+  await hand.up();
+  await expect(page.locator(".drag-overlay")).toHaveCount(0);
+  await expect(remove).toBeHidden();
+
+  const three = await centre(noteRow(page, "Drag three"));
+  await drag(page, row, { x: at.x, y: three.y + 5 });
+  await expect.poll(() => noteTitles(page)).toEqual(["Drag one", "Drag three", "Drag two", "Drag four"]);
 });

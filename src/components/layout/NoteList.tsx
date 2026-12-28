@@ -1,9 +1,11 @@
 "use client";
 
 import { NoteListItem } from "@/components/layout/NoteListItem";
+import { SwipeToDelete } from "@/components/layout/SwipeToDelete";
 import { useDragList } from "@/hooks/use-drag-list";
 import { useMoveNote } from "@/hooks/use-arrange";
 import { useNoteDragStore } from "@/store/note-drag";
+import { useMoveNoteToBin } from "@/hooks/use-bin";
 import type { NoteSummary } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -28,11 +30,14 @@ export function NoteList({
   onArrange,
   className,
 }: NoteListProps) {
+  const moveToBin = useMoveNoteToBin();
   const moveNote = useMoveNote();
   const setDrag = useNoteDragStore((s) => s.set);
   const listRef = useDragList({
     layout: "list",
     dropsOnFolders: true,
+    // A row swiped open shows its Delete button and stays put
+    canStart: (row) => !row.querySelector('.ui-swipe-delete[aria-hidden="false"]'),
     canDropOn: (id, target) =>
       target.dataset.dropTray !== undefined ||
       target.dataset.dropFolder !== notes.find((n) => n.id === id)?.folder_id,
@@ -66,15 +71,20 @@ export function NoteList({
             )}
             aria-hidden
           />
-          <NoteListItem
-            note={note}
-            selected={note.id === selectedId}
-            onSelect={onSelect}
-            meta={getMeta?.(note)}
-            onMetaClick={
-              onMetaClick ? () => onMetaClick(note) : undefined
-            }
-          />
+          <SwipeToDelete
+            label={`Delete ${note.title.trim() || "Untitled"}`}
+            onDelete={() => moveToBin.mutate(note.id)}
+          >
+            <NoteListItem
+              note={note}
+              selected={note.id === selectedId}
+              onSelect={onSelect}
+              meta={getMeta?.(note)}
+              onMetaClick={
+                onMetaClick ? () => onMetaClick(note) : undefined
+              }
+            />
+          </SwipeToDelete>
         </li>
       ))}
     </ul>

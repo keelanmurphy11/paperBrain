@@ -20,8 +20,9 @@ export function ToastHost() {
           key={t.id}
           role={t.variant === "error" ? "alert" : "status"}
           className={cn(
-            "pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-lg border px-3.5 py-3 shadow-md",
+            "pointer-events-auto flex w-full max-w-sm gap-2 rounded-lg border px-3.5 py-3 shadow-md",
             "bg-surface text-sm text-foreground",
+            t.action ? "items-center" : "items-start",
             t.variant === "error"
               ? "border-danger/30"
               : "border-border-subtle"
@@ -35,6 +36,18 @@ export function ToastHost() {
           >
             {t.message}
           </p>
+          {t.action ? (
+            <button
+              type="button"
+              onClick={() => {
+                t.action?.run();
+                dismiss(t.id);
+              }}
+              className="-my-3 flex min-h-11 shrink-0 items-center self-center rounded-md px-3 font-medium text-accent transition-colors duration-fast ease-out hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
+            >
+              {t.action.label}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => dismiss(t.id)}

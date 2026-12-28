@@ -1,3 +1,4 @@
+import { moveToBin } from "@/lib/bin-api";
 import { createClient } from "@/lib/supabase/client";
 import type { Folder, FolderId, Note } from "@/types";
 
@@ -154,7 +155,7 @@ export async function renameFolder(
   return data as Folder;
 }
 
-export type DeleteFolderMode = "move_to_inbox" | "delete_notes";
+export type DeleteFolderMode = "move_to_inbox" | "bin_notes";
 
 export async function deleteFolder(
   id: FolderId,
@@ -197,12 +198,7 @@ export async function deleteFolder(
 
     if (moveError) throw moveError;
   } else {
-    const { error: deleteNotesError } = await supabase
-      .from("notes")
-      .delete()
-      .in("folder_id", folderIds);
-
-    if (deleteNotesError) throw deleteNotesError;
+    await moveToBin({ folderIds });
   }
 
   // Children cascade via FK; delete parent (and any remaining children)

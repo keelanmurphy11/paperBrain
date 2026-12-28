@@ -278,6 +278,9 @@
 [data-theme="cards"] .ui-note-row:hover {
   background: color-mix(in srgb, var(--color-accent) 5%, var(--color-surface));
 }
+[data-theme="cards"] .ui-swipe-delete {
+  border-radius: 1rem;
+}
 [data-theme="cards"] .ui-note-title {
   font-size: 1.0625rem;
   font-weight: 650;
