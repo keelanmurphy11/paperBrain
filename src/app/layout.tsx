@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { ToastHost } from "@/components/ui/ToastHost";
-import { THEME_BOOT_SCRIPT } from "@/lib/theme";
+import { DEFAULT_THEME, THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 import "./themes.css";
 
@@ -45,8 +45,8 @@ export const viewport: Viewport = {
   userScalable: false,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f3ef" },
-    { media: "(prefers-color-scheme: dark)", color: "#1c1c1a" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f0e4" },
+    { media: "(prefers-color-scheme: dark)", color: "#1b1714" },
   ],
   colorScheme: "light dark",
 };
@@ -57,8 +57,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // The script below sets data-theme before React starts
-    <html lang="en" suppressHydrationWarning>
+    // The script below may change data-theme before React starts
+    <html lang="en" data-theme={DEFAULT_THEME} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <meta name="apple-mobile-web-app-capable" content="yes" />

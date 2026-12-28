@@ -110,6 +110,10 @@
 [data-theme="paper"] :is(.text-title, .note-editor, .ui-home-title, .ui-note-title) {
   font-family: var(--font-serif);
 }
+[data-theme="paper"] .ui-nav-icon {
+  display: flex;
+  color: var(--color-accent);
+}
 [data-theme="paper"] .ui-note-title {
   font-size: 1.1875rem;
   font-weight: 600;

@@ -9,14 +9,14 @@ test("a look chosen in Settings applies at once and is remembered", async ({ pag
   await expect(page).toHaveURL("/");
 
   const html = page.locator("html");
-  await expect(html).not.toHaveAttribute("data-theme");
+  await expect(html).toHaveAttribute("data-theme", "paper");
 
   const settings = page.getByRole("button", { name: "Settings" }).filter({ visible: true });
   const look = (name: string) =>
     page.getByRole("menuitemradio", { name }).filter({ visible: true });
 
   await settings.click();
-  await expect(look("Classic")).toHaveAttribute("aria-checked", "true");
+  await expect(look("Paper")).toHaveAttribute("aria-checked", "true");
   await look("Cards").click();
   await expect(html).toHaveAttribute("data-theme", "cards");
   await expect(look("Cards")).toHaveAttribute("aria-checked", "true");
@@ -25,6 +25,6 @@ test("a look chosen in Settings applies at once and is remembered", async ({ pag
   await expect(html).toHaveAttribute("data-theme", "cards");
 
   await settings.click();
-  await look("Classic").click();
-  await expect(html).toHaveAttribute("data-theme", "classic");
+  await look("Paper").click();
+  await expect(html).toHaveAttribute("data-theme", "paper");
 });
