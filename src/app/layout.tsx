@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
+import { ThemeColor } from "@/components/ui/ThemeColor";
 import { ToastHost } from "@/components/ui/ToastHost";
 import { DEFAULT_THEME, THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -44,10 +45,8 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f0e4" },
-    { media: "(prefers-color-scheme: dark)", color: "#1b1714" },
-  ],
+  // Paper's background; ThemeColor corrects it for the other looks
+  themeColor: "#f6f0e4",
   colorScheme: "light dark",
 };
 
@@ -72,6 +71,7 @@ export default function RootLayout({
       </head>
       <body className="antialiased">
         <QueryProvider>{children}</QueryProvider>
+        <ThemeColor />
         <ToastHost />
         <ServiceWorkerRegister />
       </body>

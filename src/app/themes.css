@@ -1,7 +1,8 @@
 /*
   Looks to choose from in Settings. "classic" is globals.css untouched; each
   other look sets the design tokens, then restyles the few ui-* parts.
-  Every look needs a light and a dark set of colours.
+  Every look needs a light and a dark set of colours, except Paper: it stays
+  light when the device is in dark mode.
 */
 
 .ui-nav-icon {
@@ -70,6 +71,7 @@
 
 /* ---------- Paper: one warm sheet, serif type, thin rules ---------- */
 [data-theme="paper"] {
+  color-scheme: light;
   --font-serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
   --color-background: #f6f0e4;
   --color-surface: #fdfaf3;
@@ -84,28 +86,13 @@
   --color-on-accent: #fffaf2;
   --color-hover: rgba(90, 60, 30, 0.05);
   --color-active: rgba(168, 69, 42, 0.09);
+  --color-danger: #b42318;
+  --color-danger-subtle: #fef3f2;
   --text-base: 1.125rem;
   --text-title: 2.125rem;
   --leading-relaxed: 1.7;
   --font-weight-title: 600;
   --editor-max-width: 44rem;
-}
-@media (prefers-color-scheme: dark) {
-  [data-theme="paper"] {
-    --color-background: #1b1714;
-    --color-surface: #221e1a;
-    --color-foreground: #ede4d6;
-    --color-muted: #b3a696;
-    --color-muted-subtle: #978a7b;
-    --color-border: #3d362f;
-    --color-border-subtle: #302a25;
-    --color-accent: #e58e6d;
-    --color-accent-hover: #efa285;
-    --color-accent-subtle: #3f2a21;
-    --color-on-accent: #24150e;
-    --color-hover: rgba(255, 235, 210, 0.05);
-    --color-active: rgba(229, 142, 109, 0.14);
-  }
 }
 [data-theme="paper"] :is(.text-title, .note-editor, .ui-home-title, .ui-note-title) {
   font-family: var(--font-serif);
