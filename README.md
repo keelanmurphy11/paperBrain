@@ -129,6 +129,13 @@ Gemini, Apple Podcasts and Spotify are played by `e2e/fake-web.mjs`, which is lo
 - **Simplify** (on any note) asks Gemini for a shorter version and shows it beside the original. Nothing is sent until you press the button in that window, and nothing changes until you choose it. Only the words are sent: not images, sources or link addresses. The original is stored in `note_simplifications` before the note changes, so **Undo** also works later and on another device.
 - Simplify only uses the backup model, so it never spends the main model's daily requests that podcasts need, and asks Google not to store the request.
 
+## Deleting notes and the bin
+
+- Swipe a note left in a list to uncover **Delete**, or swipe it all the way to delete at once (`src/components/layout/SwipeToDelete.tsx`, touch only). The bin button on an open note does the same. Neither asks first: the message that follows has **Undo**.
+- Deleted notes stay in **Bin** for 30 days. `note_bin` lists them, and a row-level security policy on `notes` hides them, so lists, search, links and reviews need no filter of their own. The note itself isn't changed, so it comes back exactly as it was. If its folder is gone, it goes to the Inbox.
+- There is no scheduled job. Notes past 30 days are deleted for good the next time the app opens, and are not shown before that.
+- If a note is binned on one device while another still has unsaved edits, those edits take it out of the bin.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |

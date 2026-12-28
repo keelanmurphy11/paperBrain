@@ -1,6 +1,8 @@
 "use client";
 
 import { NoteListItem } from "@/components/layout/NoteListItem";
+import { SwipeToDelete } from "@/components/layout/SwipeToDelete";
+import { useMoveNoteToBin } from "@/hooks/use-bin";
 import type { NoteSummary } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +24,8 @@ export function NoteList({
   onMetaClick,
   className,
 }: NoteListProps) {
+  const moveToBin = useMoveNoteToBin();
+
   if (notes.length === 0) return null;
 
   return (
@@ -38,15 +42,20 @@ export function NoteList({
               aria-hidden
             />
           ) : null}
-          <NoteListItem
-            note={note}
-            selected={note.id === selectedId}
-            onSelect={onSelect}
-            meta={getMeta?.(note)}
-            onMetaClick={
-              onMetaClick ? () => onMetaClick(note) : undefined
-            }
-          />
+          <SwipeToDelete
+            label={`Delete ${note.title.trim() || "Untitled"}`}
+            onDelete={() => moveToBin.mutate(note.id)}
+          >
+            <NoteListItem
+              note={note}
+              selected={note.id === selectedId}
+              onSelect={onSelect}
+              meta={getMeta?.(note)}
+              onMetaClick={
+                onMetaClick ? () => onMetaClick(note) : undefined
+              }
+            />
+          </SwipeToDelete>
         </li>
       ))}
     </ul>

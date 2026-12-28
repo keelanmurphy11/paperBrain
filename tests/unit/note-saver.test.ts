@@ -26,6 +26,7 @@ function createServer() {
   const notes = new Map<string, Note>();
   const server = {
     notes,
+    bin: new Map<string, Note>(),
     offline: false,
     loseAnswer: false,
     details: vi.fn(async () => {}),
@@ -63,6 +64,13 @@ function createServer() {
     async fetch(id) {
       reach();
       return notes.get(id) ?? null;
+    },
+    async restore(id) {
+      reach();
+      const note = server.bin.get(id) ?? null;
+      if (note) notes.set(id, note);
+      server.bin.delete(id);
+      return note;
     },
     async recreate(draft) {
       reach();
@@ -221,6 +229,23 @@ describe("NoteSaver", () => {
     saver.edit(base, change("still needed"));
     await vi.advanceTimersByTimeAsync(1000);
     expect(texts(server.notes)).toEqual(["still needed"]);
+  });
+
+  it("takes a note out of the bin when it was edited here meanwhile", async () => {
+    server.bin.set("n", server.notes.get("n")!);
+    server.notes.clear();
+    saver.edit(base, change("still needed"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(texts(server.notes)).toEqual(["still needed"]);
+    expect(server.bin.size).toBe(0);
+  });
+
+  it("keeps edits another device made before it binned the note", async () => {
+    server.bin.set("n", server.write("n", "other device"));
+    server.notes.clear();
+    saver.edit(base, change("this device"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(texts(server.notes).sort()).toEqual(["other device", "this device"]);
   });
 
   it("doesn't bring back a note deleted here", async () => {

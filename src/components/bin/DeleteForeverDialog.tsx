@@ -4,21 +4,21 @@ import { Trash2 } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
 
-type DeleteNoteDialogProps = {
+type DeleteForeverDialogProps = {
   open: boolean;
-  noteTitle: string;
+  message: string;
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
-export function DeleteNoteDialog({
+export function DeleteForeverDialog({
   open,
-  noteTitle,
+  message,
   busy,
   onConfirm,
   onCancel,
-}: DeleteNoteDialogProps) {
+}: DeleteForeverDialogProps) {
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -35,8 +35,6 @@ export function DeleteNoteDialog({
   }, [open, onCancel]);
 
   if (!open) return null;
-
-  const label = noteTitle.trim() || "Untitled";
 
   return (
     <div
@@ -58,10 +56,10 @@ export function DeleteNoteDialog({
           </span>
           <div className="min-w-0 space-y-1">
             <h2 id={titleId} className="text-sm font-medium text-foreground">
-              Delete note?
+              Delete for good?
             </h2>
             <p className="text-sm text-muted">
-              “{label}” will be permanently deleted.
+              {message}
             </p>
           </div>
         </div>
