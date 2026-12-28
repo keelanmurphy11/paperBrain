@@ -25,16 +25,16 @@ export function NoteList({
   if (notes.length === 0) return null;
 
   return (
-    <ul className={cn("flex flex-col", className)}>
+    <ul className={cn("ui-note-list flex flex-col", className)}>
       {notes.map((note, index) => (
         <li
           key={note.id}
           // Skip layout and paint for rows that are off screen
-          className="[contain-intrinsic-size:auto_88px] [content-visibility:auto]"
+          className="ui-note-item [contain-intrinsic-size:auto_88px] [content-visibility:auto]"
         >
           {index > 0 ? (
             <div
-              className="ml-[1rem] border-t border-border-subtle md:ml-5"
+              className="ui-note-divider ml-[1rem] border-t border-border-subtle md:ml-5"
               aria-hidden
             />
           ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { CircleCheck, Folder as FolderIcon, Inbox, NotebookText } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { FolderTree } from "@/components/layout/FolderTree";
@@ -96,7 +97,7 @@ export function Sidebar({
       className={cn("flex h-full w-full flex-col bg-background", className)}
     >
       <div className="shrink-0 px-3 pb-1 pt-[max(1rem,env(safe-area-inset-top))] md:pt-5">
-        <p className="px-1 text-[15px] font-semibold tracking-tight text-foreground md:sr-only">
+        <p className="ui-home-title px-1 text-[15px] font-semibold tracking-tight text-foreground md:sr-only">
           Folders
         </p>
         <div className="mb-3 hidden items-center gap-2 px-1 md:flex">
@@ -119,6 +120,8 @@ export function Sidebar({
               <SidebarNavItem
                 href={REVIEW_PATH}
                 label="To review"
+                icon={CircleCheck}
+                iconTone="review"
                 count={toReview.length}
                 active={pathname.startsWith(REVIEW_PATH)}
               />
@@ -128,6 +131,7 @@ export function Sidebar({
               <SidebarNavItem
                 href={HOME_PATH}
                 label="All Notes"
+                icon={NotebookText}
                 count={notes.length}
                 active={allNotesActive}
                 onNavigate={() => setMobileHomePane("all-notes")}
@@ -139,6 +143,8 @@ export function Sidebar({
                 <SidebarNavItem
                   href={folderPath(inbox.id)}
                   label="Inbox"
+                  icon={Inbox}
+                  iconTone="inbox"
                   count={inboxCount}
                   active={inboxActive}
                   dropFolderId={inbox.id}
@@ -157,6 +163,7 @@ export function Sidebar({
                         <SidebarNavItem
                           href={folderPath(child.id)}
                           label={child.name}
+                          icon={FolderIcon}
                           count={folderNoteCount(notes, child.id)}
                           active={activeFolderId === child.id}
                           depth={1}

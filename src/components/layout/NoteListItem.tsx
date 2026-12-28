@@ -52,14 +52,14 @@ export function NoteListItem({
         }
       }}
       className={cn(
-        "group flex w-full cursor-grab items-stretch gap-3 px-4 py-3.5 text-left transition-colors duration-fast ease-out active:cursor-grabbing md:px-5",
+        "ui-note-row group flex w-full cursor-grab items-stretch gap-3 px-4 py-3.5 text-left transition-colors duration-fast ease-out active:cursor-grabbing md:px-5",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30",
         selected ? "bg-active" : "hover:bg-hover"
       )}
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="truncate text-[15px] font-medium tracking-tight text-foreground">
+          <h2 className="ui-note-title truncate text-[15px] font-medium tracking-tight text-foreground">
             {title}
           </h2>
           <time
@@ -89,13 +89,13 @@ export function NoteListItem({
           )
         ) : null}
 
-        <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-muted">
+        <p className="ui-note-preview mt-1 line-clamp-2 text-[13px] leading-snug text-muted">
           {preview}
         </p>
       </div>
 
       {showThumb ? (
-        <div className="relative mt-0.5 size-14 shrink-0 overflow-hidden rounded-md bg-border-subtle">
+        <div className="ui-note-thumb relative mt-0.5 size-14 shrink-0 overflow-hidden rounded-md bg-border-subtle">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={thumbnail!}

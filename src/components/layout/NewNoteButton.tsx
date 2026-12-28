@@ -24,7 +24,7 @@ export function NewNoteButton({
         disabled={disabled}
         aria-label="New note"
         className={cn(
-          "fixed z-20 flex size-12 items-center justify-center rounded-full bg-accent text-white shadow-md",
+          "ui-fab fixed z-20 flex size-12 items-center justify-center rounded-full bg-accent text-white shadow-md",
           "bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-[max(1.5rem,env(safe-area-inset-right))]",
           "transition-all duration-fast ease-out hover:bg-accent-hover hover:shadow-lg active:scale-95",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2",

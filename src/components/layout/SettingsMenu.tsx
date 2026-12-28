@@ -3,6 +3,7 @@
 import { Download, FileDown, FolderArchive, Settings } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { ThemePicker } from "@/components/layout/ThemePicker";
 import { useFolders } from "@/hooks/use-folders";
 import {
   exportAllNotesAsZip,
@@ -113,9 +114,13 @@ export function SettingsMenu({ className }: SettingsMenuProps) {
       {open ? (
         <div
           role="menu"
-          className="absolute bottom-full left-0 z-40 mb-1 w-full min-w-[14rem] overflow-hidden rounded-lg border border-border bg-surface py-1 shadow-lg"
+          className="absolute bottom-full left-0 z-40 mb-1 w-full min-w-[14rem] max-h-[70dvh] overflow-y-auto rounded-lg border border-border bg-surface py-1 shadow-lg"
         >
           <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wider text-muted-subtle">
+            Look
+          </p>
+          <ThemePicker />
+          <p className="mt-1 border-t border-border-subtle px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wider text-muted-subtle">
             Export
           </p>
           <button
