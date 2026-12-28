@@ -1,14 +1,15 @@
 /*
-  Looks to choose from in Settings. "classic" is globals.css untouched; each
-  other look sets the design tokens, then restyles the few ui-* parts.
-  Every look needs a light and a dark set of colours, except Paper: it stays
-  light when the device is in dark mode.
+  Looks to choose from in Settings, listed in src/lib/theme.ts. data-theme is
+  the style (type, shapes, spacing) with its light colours; "classic" is
+  globals.css untouched. data-palette swaps in dark colours, at the end of this
+  file. Nothing follows the device's dark mode: the chosen look always wins.
 */
 
 .ui-nav-icon {
   display: none;
 }
 
+/* Looks like the look it stands for: it carries that look's own attributes. */
 .theme-swatch {
   display: flex;
   flex-shrink: 0;
@@ -18,25 +19,23 @@
   height: 2rem;
   border: 1px solid var(--color-border);
   border-radius: 0.5rem;
-  background: #f4f3ef;
-  color: #3d5a73;
+  background: var(--color-surface);
+  color: var(--color-accent);
   font-size: 0.8125rem;
   font-weight: 600;
 }
-.theme-swatch[data-swatch="paper"] {
-  background: #faf5ea;
-  color: #a8452a;
-  font-family: ui-serif, "New York", Georgia, serif;
+.theme-swatch[data-theme="paper"] {
+  font-family: var(--font-serif);
 }
-.theme-swatch[data-swatch="focus"] {
-  background: #1b1b1f;
-  color: #a5acf5;
-}
-.theme-swatch[data-swatch="cards"] {
+.theme-swatch[data-theme="cards"] {
   border-radius: 0.75rem;
-  background: #1f6fe0;
-  color: #fff;
-  font-family: ui-rounded, system-ui, sans-serif;
+  font-family: var(--font-round);
+}
+/* The classic colours live on :root, which another look may have replaced. */
+.theme-swatch[data-theme="classic"] {
+  border-color: #e6e4de;
+  background: #f4f3ef;
+  color: #3d5a73;
 }
 
 /* Shared by the new looks */
@@ -71,7 +70,6 @@
 
 /* ---------- Paper: one warm sheet, serif type, thin rules ---------- */
 [data-theme="paper"] {
-  color-scheme: light;
   --font-serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
   --color-background: #f6f0e4;
   --color-surface: #fdfaf3;
@@ -86,8 +84,6 @@
   --color-on-accent: #fffaf2;
   --color-hover: rgba(90, 60, 30, 0.05);
   --color-active: rgba(168, 69, 42, 0.09);
-  --color-danger: #b42318;
-  --color-danger-subtle: #fef3f2;
   --text-base: 1.125rem;
   --text-title: 2.125rem;
   --leading-relaxed: 1.7;
@@ -157,23 +153,6 @@
   --leading-relaxed: 1.6;
   --font-weight-title: 650;
   --sidebar-width: 15.5rem;
-}
-@media (prefers-color-scheme: dark) {
-  [data-theme="focus"] {
-    --color-background: #101012;
-    --color-surface: #18181b;
-    --color-foreground: #ededf0;
-    --color-muted: #a2a3ad;
-    --color-muted-subtle: #858691;
-    --color-border: #303036;
-    --color-border-subtle: #26262b;
-    --color-accent: #a5acf5;
-    --color-accent-hover: #b8bdf8;
-    --color-accent-subtle: #292b45;
-    --color-on-accent: #15162b;
-    --color-hover: rgba(255, 255, 255, 0.05);
-    --color-active: rgba(165, 172, 245, 0.13);
-  }
 }
 [data-theme="focus"] .ui-nav-icon {
   display: flex;
@@ -245,24 +224,6 @@
   --radius-lg: 0.75rem;
   --radius-xl: 1.25rem;
   --sidebar-width: 18rem;
-}
-@media (prefers-color-scheme: dark) {
-  [data-theme="cards"] {
-    --color-background: #12151c;
-    --color-surface: #1d212b;
-    --color-foreground: #eceff6;
-    --color-muted: #a7afc0;
-    --color-muted-subtle: #8b94a7;
-    --color-border: #343a48;
-    --color-border-subtle: #2a2f3b;
-    --color-accent: #7db1ff;
-    --color-accent-hover: #96c0ff;
-    --color-accent-subtle: #20344f;
-    --color-on-accent: #0c1a2e;
-    --color-hover: rgba(255, 255, 255, 0.05);
-    --color-active: rgba(125, 177, 255, 0.14);
-    --card-shadow: none;
-  }
 }
 [data-theme="cards"] :is(.text-title, .ui-home-title, .ui-note-title) {
   font-family: var(--font-round);
@@ -336,4 +297,76 @@
   [data-theme="cards"] .ui-note-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* ---------- Dark colours ---------- */
+[data-palette] {
+  color-scheme: dark;
+  --color-danger: #ff8a7f;
+  --color-danger-subtle: #3a2120;
+  --card-shadow: none;
+}
+/* Ink: charcoal and cream, with a gold accent */
+[data-theme="paper"][data-palette="ink"] {
+  --color-background: #131211;
+  --color-surface: #1b1a18;
+  --color-foreground: #f2ecdf;
+  --color-muted: #b8b1a4;
+  --color-muted-subtle: #969084;
+  --color-border: #38352f;
+  --color-border-subtle: #292723;
+  --color-accent: #dcb56c;
+  --color-accent-hover: #e7c586;
+  --color-accent-subtle: #352c1b;
+  --color-on-accent: #211908;
+  --color-hover: rgba(255, 245, 225, 0.05);
+  --color-active: rgba(220, 181, 108, 0.13);
+}
+/* Forest: deep green and cream, with a sage accent */
+[data-theme="paper"][data-palette="forest"] {
+  --color-background: #0f1814;
+  --color-surface: #16211c;
+  --color-foreground: #edf0e4;
+  --color-muted: #adb9ac;
+  --color-muted-subtle: #8a988b;
+  --color-border: #2f3e36;
+  --color-border-subtle: #223029;
+  --color-accent: #9fcfa9;
+  --color-accent-hover: #b3dcbb;
+  --color-accent-subtle: #20372a;
+  --color-on-accent: #0e1f14;
+  --color-hover: rgba(235, 255, 240, 0.05);
+  --color-active: rgba(159, 207, 169, 0.13);
+}
+/* Graphite: neutral near-black, with a violet accent */
+[data-theme="focus"][data-palette="graphite"] {
+  --color-background: #0c0c0e;
+  --color-surface: #151518;
+  --color-foreground: #f0f0f3;
+  --color-muted: #a9a9b3;
+  --color-muted-subtle: #878792;
+  --color-border: #2f2f35;
+  --color-border-subtle: #232328;
+  --color-accent: #b4abfa;
+  --color-accent-hover: #c6bffc;
+  --color-accent-subtle: #2a2745;
+  --color-on-accent: #15112f;
+  --color-hover: rgba(255, 255, 255, 0.05);
+  --color-active: rgba(180, 171, 250, 0.14);
+}
+/* Midnight: navy cards, with a sky blue accent */
+[data-theme="cards"][data-palette="midnight"] {
+  --color-background: #0b1020;
+  --color-surface: #171f35;
+  --color-foreground: #eaf0fc;
+  --color-muted: #a9b5d0;
+  --color-muted-subtle: #8391b0;
+  --color-border: #2e3957;
+  --color-border-subtle: #222c46;
+  --color-accent: #86b8ff;
+  --color-accent-hover: #9fc7ff;
+  --color-accent-subtle: #1c3258;
+  --color-on-accent: #081a33;
+  --color-hover: rgba(220, 232, 255, 0.05);
+  --color-active: rgba(134, 184, 255, 0.15);
 }

@@ -7,6 +7,8 @@
   the CSS variable from next/font (e.g. className on <body>).
 */
 :root {
+  color-scheme: light;
+
   /* Color — neutral palette with a muted slate-blue accent */
   --color-background: #f4f3ef;
   --color-surface: #ffffff;
@@ -70,26 +72,6 @@
   /* Aliases used by Tailwind theme */
   --background: var(--color-background);
   --foreground: var(--color-foreground);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* Soft dark neutrals — not pure black */
-    --color-background: #1c1c1a;
-    --color-surface: #262624;
-    --color-foreground: #eceae4;
-    --color-muted: #a3a19a;
-    --color-muted-subtle: #7a7872;
-    --color-border: #3a3936;
-    --color-border-subtle: #2f2e2b;
-    --color-accent: #8aabbf;
-    --color-accent-hover: #9dbbcc;
-    --color-accent-subtle: #2a3440;
-    --color-hover: rgba(255, 255, 255, 0.05);
-    --color-active: rgba(138, 171, 191, 0.16);
-    --color-danger: #f97066;
-    --color-danger-subtle: #3b2422;
-  }
 }
 
 body {
