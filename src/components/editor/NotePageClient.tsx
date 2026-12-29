@@ -1,11 +1,12 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { NoteEditor } from "@/components/editor/NoteEditor";
+import { MobileBackHeader } from "@/components/layout/MobileBackHeader";
 import { NoteEditorSkeleton } from "@/components/ui/Skeletons";
 import { useAppNav } from "@/hooks/use-app-nav";
-import { useCreateNote, useDraftsReady, useNote } from "@/hooks/use-notes";
+import { useDraftsReady, useNote } from "@/hooks/use-notes";
 import { folderPath, HOME_PATH } from "@/lib/navigation";
 import { getNoteSaver } from "@/lib/note-sync";
 import { toast } from "@/store/toast";
@@ -30,13 +31,12 @@ function NotePageInner({ noteId }: NotePageClientProps) {
   const draftsReady = useDraftsReady();
   const query = useNote(noteId);
   const [checkTimedOut, setCheckTimedOut] = useState(false);
-  const createNote = useCreateNote();
+  const deletedRef = useRef(false);
   const searchParams = useSearchParams();
-  const { goBack, openNote, router } = useAppNav();
+  const { goBack, router } = useAppNav();
   const setFocusTitleOnOpen = useUiStore((s) => s.setFocusTitleOnOpen);
   const lastFolderId = useUiStore((s) => s.lastFolderId);
   const setLastFolderId = useUiStore((s) => s.setLastFolderId);
-  const setMobileHomePane = useUiStore((s) => s.setMobileHomePane);
 
   // Edits still on this device open even if the note itself can't be loaded
   const draft = draftsReady ? getNoteSaver().pending(noteId) : null;
@@ -67,25 +67,19 @@ function NotePageInner({ noteId }: NotePageClientProps) {
   }, [searchParams, setFocusTitleOnOpen]);
 
   useEffect(() => {
-    if (loadFailed) toast("Couldn’t load this note", "error");
-  }, [loadFailed]);
-
-  useEffect(() => {
     if (!noteMissing) return;
+    // Deleted here: handleDeleted already goes back
+    if (deletedRef.current) return;
+    toast("That note was deleted. It may still be in the bin.", "info", {
+      key: "missing-note",
+    });
     const fallback = lastFolderId ? folderPath(lastFolderId) : HOME_PATH;
     router.replace(fallback);
   }, [noteMissing, lastFolderId, router]);
 
-  async function handleCreateNote() {
-    try {
-      const created = await createNote.mutateAsync({
-        folderId: lastFolderId ?? undefined,
-      });
-      openNote(created.id, { focusTitle: true });
-    } catch (err) {
-      console.error("Failed to create note", err);
-      toast("Couldn’t create note. Try again.", "error");
-    }
+  function handleDeleted() {
+    deletedRef.current = true;
+    handleBack();
   }
 
   function handleBack() {
@@ -93,15 +87,16 @@ function NotePageInner({ noteId }: NotePageClientProps) {
     const fallback = note?.folder_id
       ? folderPath(note.folder_id)
       : HOME_PATH;
-    if (!note?.folder_id) {
-      setMobileHomePane("folders");
-    }
     goBack(fallback);
   }
 
   // Keep skeleton while loading or while redirecting a missing note — no empty flash
   if (!draftsReady || noteMissing || (!note && !loadFailed)) {
     return <NoteEditorSkeleton className="w-full" />;
+  }
+
+  if (!note) {
+    return <NoteLoadError onBack={handleBack} onRetry={() => void query.refetch()} />;
   }
 
   return (
@@ -111,7 +106,30 @@ function NotePageInner({ noteId }: NotePageClientProps) {
       showBack
       onBack={handleBack}
       className="w-full"
-      onCreateNote={() => void handleCreateNote()}
+      onDeleted={handleDeleted}
     />
+  );
+}
+
+function NoteLoadError({ onBack, onRetry }: { onBack: () => void; onRetry: () => void }) {
+  return (
+    <section className="flex h-full min-h-0 w-full flex-col bg-surface">
+      <header className="shrink-0 px-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+        <MobileBackHeader onBack={onBack} label="Back" />
+      </header>
+      <div role="alert" className="mx-auto w-full max-w-editor px-4 pt-6 md:px-12 md:pt-14">
+        <p className="text-title text-foreground">Couldn’t load this note</p>
+        <p className="mt-3 text-body text-muted">
+          Check your connection. The note itself is safe.
+        </p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-white transition-colors duration-fast ease-out hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        >
+          Try again
+        </button>
+      </div>
+    </section>
   );
 }

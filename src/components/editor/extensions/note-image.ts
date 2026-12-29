@@ -3,6 +3,7 @@ import { ReactNodeViewRenderer } from "@tiptap/react";
 import type { Editor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
 import { NoteImageView } from "@/components/editor/NoteImageView";
+import { addLateImage } from "@/lib/late-images";
 import { uploadNoteImage } from "@/lib/note-images-api";
 
 export const NoteImage = Image.extend({
@@ -106,6 +107,12 @@ export async function insertAndUploadImages(
   if (!editor || files.length === 0) return;
 
   for (const file of files) {
+    const alt = file.name.replace(/\.[^.]+$/, "") || "Image";
+    if (editor.isDestroyed) {
+      const { publicUrl } = await uploadNoteImage(noteId, file);
+      await addLateImage(noteId, { src: publicUrl, alt });
+      continue;
+    }
     const uploadId = crypto.randomUUID();
     const blobUrl = URL.createObjectURL(file);
 
@@ -122,7 +129,7 @@ export async function insertAndUploadImages(
           type: "image",
           attrs: {
             src: blobUrl,
-            alt: file.name.replace(/\.[^.]+$/, "") || "Image",
+            alt,
             uploading: true,
             uploadId,
           },
@@ -133,6 +140,11 @@ export async function insertAndUploadImages(
 
     try {
       const { publicUrl } = await uploadNoteImage(noteId, file);
+      if (editor.isDestroyed) {
+        await addLateImage(noteId, { src: publicUrl, alt });
+        URL.revokeObjectURL(blobUrl);
+        continue;
+      }
       updateImageByUploadId(editor, uploadId, {
         src: publicUrl,
         uploading: false,
@@ -142,7 +154,7 @@ export async function insertAndUploadImages(
       window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
     } catch (err) {
       console.error("Image upload failed", err);
-      removeImageByUploadId(editor, uploadId);
+      if (!editor.isDestroyed) removeImageByUploadId(editor, uploadId);
       URL.revokeObjectURL(blobUrl);
       throw err;
     }

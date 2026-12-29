@@ -78,7 +78,7 @@ export function SourceBlockView({
           </span>
 
           <ExternalLink
-            className="size-3.5 shrink-0 text-muted-subtle opacity-0 transition-opacity duration-fast ease-out group-hover:opacity-100"
+            className="size-3.5 shrink-0 text-muted-subtle opacity-0 transition-opacity duration-fast ease-out group-hover:opacity-100 [@media(hover:none)]:opacity-100"
             strokeWidth={1.75}
             aria-hidden
           />
@@ -95,7 +95,7 @@ export function SourceBlockView({
           }}
           className={cn(
             "flex size-11 shrink-0 items-center justify-center rounded-md text-muted-subtle opacity-0 transition-all duration-fast ease-out sm:size-8",
-            "hover:bg-surface hover:text-foreground group-hover:opacity-100",
+            "hover:bg-surface hover:text-foreground group-hover:opacity-100 [@media(hover:none)]:opacity-100",
             "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
           )}
         >

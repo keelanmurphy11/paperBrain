@@ -5,6 +5,22 @@ export function normalizeUrl(input: string): string {
   return `https://${trimmed}`;
 }
 
+/**
+ * The address a link in a note opens, or null when it isn't one. Links typed
+ * without https:// would otherwise point inside the app.
+ */
+export function linkAddress(href: string): string | null {
+  const trimmed = href.trim();
+  if (/^(mailto|tel):/i.test(trimmed)) return trimmed;
+  if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(trimmed) && !/^https?:/i.test(trimmed)) return null;
+  try {
+    const url = normalizeUrl(trimmed);
+    return new URL(url).hostname ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 export function getUrlHostname(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
@@ -60,14 +76,33 @@ export function isSafePublicHttpUrl(urlString: string): boolean {
 
 export function decodeBasicHtmlEntities(text: string): string {
   return text
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
     .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) =>
-      String.fromCharCode(parseInt(n, 16))
-    );
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#(\d+);/g, (whole, n) => character(Number(n)) ?? whole)
+    .replace(/&#x([0-9a-f]+);/gi, (whole, n) => character(parseInt(n, 16)) ?? whole)
+    // Last, so that "&amp;lt;" becomes "&lt;" and not "<"
+    .replace(/&amp;/g, "&");
+}
+
+function character(code: number): string | null {
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : null;
+}
+
+/** The title of a web page, preferring the one it gives for sharing. */
+export function extractPageTitle(html: string): string | null {
+  for (const [tag] of html.matchAll(/<meta\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi)) {
+    if (!/\b(?:property|name)\s*=\s*["']?og:title\b/i.test(tag)) continue;
+    // Up to the same kind of quote, or a title would end at its apostrophe
+    const content = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    const title = tidy(content?.[1] ?? content?.[2]);
+    if (title) return title;
+  }
+  return tidy(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]);
+}
+
+function tidy(title: string | undefined): string | null {
+  return decodeBasicHtmlEntities(title ?? "").replace(/\s+/g, " ").trim() || null;
 }

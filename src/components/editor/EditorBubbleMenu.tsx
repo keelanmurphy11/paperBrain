@@ -14,6 +14,7 @@ import {
   Quote,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { linkAddress } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
 type EditorBubbleMenuProps = {
@@ -96,16 +97,16 @@ export function EditorBubbleMenu({
             | undefined;
           const url = window.prompt("URL", previous ?? "https://");
           if (url === null) return;
-          const trimmed = url.trim();
-          if (!trimmed) {
-            editor.chain().focus().unsetLink().run();
+          const href = linkAddress(url);
+          if (!href) {
+            editor.chain().focus().run();
             return;
           }
           editor
             .chain()
             .focus()
             .extendMarkRange("link")
-            .setLink({ href: trimmed })
+            .setLink({ href })
             .run();
         }}
       >

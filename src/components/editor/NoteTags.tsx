@@ -34,6 +34,7 @@ export function NoteTags({ noteId }: NoteTagsProps) {
   const { data: allTags = [] } = useTags();
   const addTag = useAddTagToNote(noteId);
   const detachTag = useDetachTagFromNote(noteId);
+  const busy = addTag.isPending || detachTag.isPending;
 
   const attachedIds = useMemo(
     () => new Set(noteTags.map((t) => t.id)),
@@ -83,6 +84,7 @@ export function NoteTags({ noteId }: NoteTagsProps) {
   }, [value, open]);
 
   async function commit(option?: (typeof options)[number]) {
+    if (busy) return;
     if (alreadyAttached) {
       setValue("");
       setOpen(false);
@@ -151,12 +153,10 @@ export function NoteTags({ noteId }: NoteTagsProps) {
       return;
     }
 
-    if (event.key === "Backspace" && !value && noteTags.length > 0) {
+    if (event.key === "Backspace" && !value && !busy && noteTags.length > 0) {
       void handleRemove(noteTags[noteTags.length - 1].id);
     }
   }
-
-  const busy = addTag.isPending || detachTag.isPending;
 
   return (
     <div className="mt-2">
@@ -195,7 +195,9 @@ export function NoteTags({ noteId }: NoteTagsProps) {
               window.setTimeout(() => setOpen(false), 120);
             }}
             onKeyDown={handleKeyDown}
-            disabled={busy}
+            // Not disabled: that would take the cursor out of the field
+            readOnly={busy}
+            aria-busy={busy}
             placeholder={noteTags.length === 0 ? "Add tag…" : "Tag…"}
             role="combobox"
             aria-expanded={open && options.length > 0}
@@ -203,7 +205,8 @@ export function NoteTags({ noteId }: NoteTagsProps) {
             aria-autocomplete="list"
             className={cn(
               "w-full min-w-[5rem] bg-transparent px-1 py-0.5 text-xs text-foreground outline-none",
-              "placeholder:text-muted-subtle/80 disabled:opacity-60"
+              "placeholder:text-muted-subtle/80",
+              busy && "opacity-60"
             )}
           />
 

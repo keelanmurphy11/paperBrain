@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DeleteFolderDialog } from "@/components/layout/DeleteFolderDialog";
 import { NotesCollectionView } from "@/components/layout/NotesCollectionView";
 import { useAppNav } from "@/hooks/use-app-nav";
 import {
-  folderNoteCount,
+  folderTreeNoteCount,
   getChildFolders,
   notesInFolder,
   useDeleteFolder,
@@ -14,7 +14,7 @@ import {
 } from "@/hooks/use-folders";
 import { useCreateNote, useNotes } from "@/hooks/use-notes";
 import { useNoteIdsForTag } from "@/hooks/use-tags";
-import type { DeleteFolderMode } from "@/lib/folders-api";
+import { folderErrorMessage, type DeleteFolderMode } from "@/lib/folders-api";
 import { folderPath, HOME_PATH } from "@/lib/navigation";
 import { toast } from "@/store/toast";
 import { useUiStore } from "@/store/ui";
@@ -30,14 +30,16 @@ export function FolderView({ folderId }: FolderViewProps) {
   const createNote = useCreateNote();
   const renameFolder = useRenameFolder();
   const deleteFolder = useDeleteFolder();
-  const { openHome, openNote, openFolder, goBack } = useAppNav();
+  const { openNote, goBack, router } = useAppNav();
   const setLastFolderId = useUiStore((s) => s.setLastFolderId);
-  const setMobileHomePane = useUiStore((s) => s.setMobileHomePane);
+  const mobileHomePane = useUiStore((s) => s.mobileHomePane);
+  const cameFromApp = useUiStore((s) => s.inAppHistoryDepth > 0);
   const selectedTagId = useUiStore((s) => s.selectedTagId);
   const { data: taggedNoteIds, isLoading: tagFilterLoading } =
     useNoteIdsForTag(selectedTagId);
 
   const [pendingDelete, setPendingDelete] = useState(false);
+  const deletingRef = useRef(false);
 
   const folder = folders.find((f) => f.id === folderId) ?? null;
   const parent = folder?.parent_id
@@ -45,12 +47,7 @@ export function FolderView({ folderId }: FolderViewProps) {
     : null;
 
   function handleBack() {
-    if (parent) {
-      goBack(folderPath(parent.id));
-      return;
-    }
-    setMobileHomePane("folders");
-    goBack(HOME_PATH);
+    goBack(parent ? folderPath(parent.id) : HOME_PATH);
   }
 
   useEffect(() => {
@@ -60,9 +57,10 @@ export function FolderView({ folderId }: FolderViewProps) {
   useEffect(() => {
     if (foldersLoading || folders.length === 0) return;
     if (!folders.some((f) => f.id === folderId)) {
-      openHome();
+      // Deleted here: handleDeleteConfirm goes back to where the person was
+      if (!deletingRef.current) router.replace(HOME_PATH);
     }
-  }, [folders, foldersLoading, folderId, openHome]);
+  }, [folders, foldersLoading, folderId, router]);
 
   const subfolders = useMemo(
     () => getChildFolders(folders, folderId),
@@ -93,7 +91,7 @@ export function FolderView({ folderId }: FolderViewProps) {
     } catch (err) {
       console.error("Failed to rename folder", err);
       toast(
-        err instanceof Error ? err.message : "Couldn’t rename folder",
+        folderErrorMessage(err, "Couldn’t rename folder"),
         "error"
       );
       throw err;
@@ -101,16 +99,17 @@ export function FolderView({ folderId }: FolderViewProps) {
   }
 
   async function handleDeleteConfirm(mode: DeleteFolderMode) {
+    deletingRef.current = true;
     try {
       await deleteFolder.mutateAsync({ id: folderId, mode });
       setPendingDelete(false);
       toast("Folder deleted", "success");
-      if (parent) openFolder(parent.id);
-      else openHome();
+      goBack(parent ? folderPath(parent.id) : HOME_PATH);
     } catch (err) {
+      deletingRef.current = false;
       console.error("Failed to delete folder", err);
       toast(
-        err instanceof Error ? err.message : "Couldn’t delete folder",
+        folderErrorMessage(err, "Couldn’t delete folder"),
         "error"
       );
     }
@@ -140,7 +139,15 @@ export function FolderView({ folderId }: FolderViewProps) {
         onCreateNote={() => void handleCreate()}
         creating={createNote.isPending}
         onBack={handleBack}
-        backLabel={parent?.name ?? "Folders"}
+        backLabel={
+          !cameFromApp
+            ? (parent?.name ?? "Folders")
+            : parent
+              ? "Back"
+              : mobileHomePane === "all-notes"
+                ? "All Notes"
+                : "Folders"
+        }
         breadcrumb={
           parent ? { id: parent.id, name: parent.name } : null
         }
@@ -159,7 +166,7 @@ export function FolderView({ folderId }: FolderViewProps) {
       <DeleteFolderDialog
         open={pendingDelete}
         folderName={title}
-        noteCount={folderNoteCount(notes, folderId)}
+        noteCount={folderTreeNoteCount(notes, folders, folderId)}
         busy={deleteFolder.isPending}
         onCancel={() => setPendingDelete(false)}
         onConfirm={(mode) => void handleDeleteConfirm(mode)}

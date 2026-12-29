@@ -12,6 +12,7 @@ import {
   getChildFolders,
   useFolders,
 } from "@/hooks/use-folders";
+import { useAppNav } from "@/hooks/use-app-nav";
 import { useNotes } from "@/hooks/use-notes";
 import { useToReview } from "@/hooks/use-review";
 import { BIN_PATH, folderPath, HOME_PATH, REVIEW_PATH } from "@/lib/navigation";
@@ -50,6 +51,7 @@ export function Sidebar({
 
   const setMobileHomePane = useUiStore((s) => s.setMobileHomePane);
   const setLastFolderId = useUiStore((s) => s.setLastFolderId);
+  const { openMobileAllNotes } = useAppNav();
 
   const inbox = useMemo(
     () => folders.find((f) => f.is_inbox) ?? null,
@@ -111,7 +113,12 @@ export function Sidebar({
                 icon={NotebookText}
                 count={notes.length}
                 active={allNotesActive}
-                onNavigate={() => setMobileHomePane("all-notes")}
+                onNavigate={(event) => {
+                  if (!isMobileFolderList) return setMobileHomePane("all-notes");
+                  // The address is the same, so a link would do nothing
+                  event.preventDefault();
+                  openMobileAllNotes();
+                }}
               />
             </li>
 

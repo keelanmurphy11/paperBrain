@@ -11,6 +11,7 @@ import {
   saveNoteOrder,
   type NoteOrders,
 } from "@/lib/arrange-api";
+import { folderErrorMessage } from "@/lib/folders-api";
 import { toast } from "@/store/toast";
 import type { Folder, FolderId, NoteSummary } from "@/types";
 
@@ -54,14 +55,9 @@ export function useArrangeFolders() {
   const { mutate } = useMutation({
     scope: { id: "folder-order" },
     mutationFn: saveFolderArrangement,
-    onError: (error: { code?: string }) => {
+    onError: (error) => {
       console.error("Failed to move folder", error);
-      toast(
-        error.code === "23505"
-          ? "There’s already a folder with that name there"
-          : "Couldn’t move folder",
-        "error"
-      );
+      toast(folderErrorMessage(error, "Couldn’t move folder"), "error");
       void queryClient.invalidateQueries({ queryKey: foldersQueryKey });
     },
   });

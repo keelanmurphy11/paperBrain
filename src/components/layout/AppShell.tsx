@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { MoveNoteSheet } from "@/components/layout/MoveNoteSheet";
 import { NewNoteButton } from "@/components/layout/NewNoteButton";
@@ -11,6 +11,8 @@ import { useAppNav } from "@/hooks/use-app-nav";
 import { useFolders } from "@/hooks/use-folders";
 import { useCreateNote, useNotes, useNoteSync } from "@/hooks/use-notes";
 import {
+  HOME_PANE_STATE,
+  HOME_PATH,
   parseFolderIdFromPath,
   parseNoteIdFromPath,
   registerAppNavigate,
@@ -90,15 +92,28 @@ export function AppShell({ children }: AppShellProps) {
 
   // Keep in-app depth honest when the browser Back/Forward buttons are used
   useEffect(() => {
-    function onPopState() {
-      useUiStore.getState().popInAppHistory();
+    function onPopState(event: PopStateEvent) {
+      const ui = useUiStore.getState();
+      ui.popInAppHistory();
+      if (
+        window.location.pathname === HOME_PATH &&
+        !window.matchMedia("(min-width: 768px)").matches
+      ) {
+        ui.setMobileHomePane(
+          event.state?.[HOME_PANE_STATE] === "all-notes" ? "all-notes" : "folders"
+        );
+      }
     }
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
+  // A second tap while the first note is being made must not make another
+  const creating = useRef(false);
   const createBlankNote = useCallback(
     async (folderId?: FolderId | null) => {
+      if (creating.current) return;
+      creating.current = true;
       // Cmd+N: open folder → that folder; note page → note's folder;
       // All Notes / no folder → Inbox
       const noteId = parseNoteIdFromPath(pathname);
@@ -123,6 +138,8 @@ export function AppShell({ children }: AppShellProps) {
       } catch (err) {
         console.error("Failed to create note", err);
         toast("Couldn’t create note. Try again.", "error");
+      } finally {
+        creating.current = false;
       }
     },
     [

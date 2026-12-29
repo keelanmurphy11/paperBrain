@@ -61,7 +61,7 @@ export function NotesCollectionView({
   title,
   notes,
   unfilteredNotes,
-  isLoading,
+  isLoading: notesLoading,
   isError,
   errorMessage,
   emptyMessage,
@@ -97,7 +97,9 @@ export function NotesCollectionView({
   }, [renaming]);
 
   const listId = folderId ?? "all";
-  const { data: orders } = useNoteOrders();
+  const { data: orders, isLoading: ordersLoading } = useNoteOrders();
+  // Showing the notes first would make them jump once their order arrives
+  const isLoading = notesLoading || (sortMode === "manual" && ordersLoading);
   const order = orders?.[listId];
   const arrangeNotes = useArrangeNotes();
   const [, renderNow] = useReducer((n: number) => n + 1, 0);

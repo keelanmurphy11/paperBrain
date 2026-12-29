@@ -22,6 +22,7 @@ import { imageFilesFromDataTransfer } from "@/lib/note-images-api";
 import type { KnownSource } from "@/lib/sources-api";
 import { sourcesQueryKey } from "@/hooks/use-sources";
 import { EMPTY_DOC, isTipTapDoc } from "@/lib/notes";
+import { linkAddress } from "@/lib/url";
 import { toast } from "@/store/toast";
 import type { Source, TipTapDoc } from "@/types";
 import { useQueryClient } from "@tanstack/react-query";
@@ -63,6 +64,14 @@ function withOwnSources(
     return Fragment.from(nodes);
   }
   return new Slice(convert(slice.content), slice.openStart, slice.openEnd);
+}
+
+/** Word and Excel add a picture of the text they copy. The text is what counts. */
+function hasFormattedText(data: DataTransfer | null): boolean {
+  const html = data?.getData("text/html");
+  if (!html) return false;
+  const { body } = new DOMParser().parseFromString(html, "text/html");
+  return Boolean(body.textContent?.trim());
 }
 
 export function RichTextEditor({
@@ -175,9 +184,19 @@ export function RichTextEditor({
       },
       transformPasted: (slice) =>
         withOwnSources(slice, (id) => shownSourcesRef.current.has(id)),
+      handleClick: (_view, _pos, event) => {
+        const target = event.target;
+        const link =
+          target instanceof Element && target.closest("a.note-link[href]");
+        const address = link && linkAddress(link.getAttribute("href")!);
+        if (!address) return false;
+        event.preventDefault();
+        window.open(address, "_blank", "noopener,noreferrer");
+        return true;
+      },
       handlePaste: (_view, event) => {
         const files = imageFilesFromDataTransfer(event.clipboardData);
-        if (files.length === 0) return false;
+        if (files.length === 0 || hasFormattedText(event.clipboardData)) return false;
         event.preventDefault();
         void uploadImagesRef.current(files);
         return true;

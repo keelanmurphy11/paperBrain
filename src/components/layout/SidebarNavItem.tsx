@@ -3,7 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useUiStore } from "@/store/ui";
 import { cn } from "@/lib/utils";
 
@@ -17,12 +17,12 @@ type SidebarNavItemProps = {
   active?: boolean;
   /** Indent for nested folders (0 = root). */
   depth?: number;
-  onNavigate?: () => void;
+  onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
   /** Lets notes be dropped onto this row, to move them to this folder. */
   dropFolderId?: string;
   trailing?: ReactNode;
   leading?: ReactNode;
-  onContextMenu?: (event: React.MouseEvent) => void;
+  onContextMenu?: (event: MouseEvent) => void;
   className?: string;
 };
 
@@ -46,12 +46,12 @@ export function SidebarNavItem({
 }: SidebarNavItemProps) {
   const pathname = usePathname();
 
-  function handleClick() {
+  function handleClick(event: MouseEvent<HTMLAnchorElement>) {
     // Keep in-app back stack aligned with Next.js Link navigations
     if (href !== pathname) {
       useUiStore.getState().pushInAppHistory();
     }
-    onNavigate?.();
+    onNavigate?.(event);
   }
 
   return (

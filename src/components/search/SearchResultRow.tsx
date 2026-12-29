@@ -13,6 +13,7 @@ type SearchResultRowProps = {
   index: number;
   onSelect: () => void;
   onHover?: () => void;
+  onOpenFolder?: () => void;
   /** When searching a single folder, hide the folder label. */
   showFolderLabel?: boolean;
 };
@@ -24,6 +25,7 @@ export function SearchResultRow({
   index,
   onSelect,
   onHover,
+  onOpenFolder,
   showFolderLabel = true,
 }: SearchResultRowProps) {
   const { openFolder } = useAppNav();
@@ -72,6 +74,7 @@ export function SearchResultRow({
               onClick={(e) => {
                 e.stopPropagation();
                 openFolder(result.folder_id!);
+                onOpenFolder?.();
               }}
               className="truncate transition-colors duration-fast ease-out hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
               title={`Open ${folderLabel}`}

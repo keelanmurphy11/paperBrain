@@ -5,6 +5,7 @@ import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   folderPath,
+  HOME_PANE_STATE,
   HOME_PATH,
   notePath,
   notePathWithFocus,
@@ -59,10 +60,9 @@ export function useAppNav() {
   const openFolder = useCallback(
     (folderId: string) => {
       setLastFolderId(folderId);
-      setMobileHomePane("folders");
       push(folderPath(folderId));
     },
-    [push, setLastFolderId, setMobileHomePane]
+    [push, setLastFolderId]
   );
 
   const openSearch = useCallback(() => {
@@ -98,10 +98,15 @@ export function useAppNav() {
     push(HOME_PATH);
   }, [push, setMobileHomePane]);
 
-  const openAllNotes = useCallback(() => {
+  /**
+   * All Notes on a phone, where it shares its address with the folder list. It
+   * gets its own place in the history, so that swiping back returns to the list.
+   */
+  const openMobileAllNotes = useCallback(() => {
+    pushInAppHistory();
+    window.history.pushState({ [HOME_PANE_STATE]: "all-notes" }, "", HOME_PATH);
     setMobileHomePane("all-notes");
-    push(HOME_PATH);
-  }, [push, setMobileHomePane]);
+  }, [pushInAppHistory, setMobileHomePane]);
 
   const goBack = useCallback(
     (fallbackHref?: string) => {
@@ -122,7 +127,7 @@ export function useAppNav() {
     openFolder,
     openSearch,
     openHome,
-    openAllNotes,
+    openMobileAllNotes,
     goBack,
     router,
   };

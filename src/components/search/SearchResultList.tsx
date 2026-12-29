@@ -9,6 +9,7 @@ type SearchResultListProps = {
   showFolderLabel: boolean;
   onSelect: (result: SearchResult) => void;
   onHighlight: (index: number) => void;
+  onOpenFolder?: () => void;
 };
 
 const isPossible = (result: SearchResult | undefined) =>
@@ -21,6 +22,7 @@ export function SearchResultList({
   showFolderLabel,
   onSelect,
   onHighlight,
+  onOpenFolder,
 }: SearchResultListProps) {
   return (
     <ul>
@@ -43,6 +45,7 @@ export function SearchResultList({
               showFolderLabel={showFolderLabel}
               onSelect={() => onSelect(result)}
               onHover={() => onHighlight(index)}
+              onOpenFolder={onOpenFolder}
             />
           </li>
         );

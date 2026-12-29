@@ -39,7 +39,7 @@ export function ImageLightbox({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-foreground/70 p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -64,9 +64,10 @@ export function ImageLightbox({
           type="button"
           onClick={onClose}
           className={cn(
-            "absolute -right-1 -top-10 rounded-md px-2 py-1 text-xs text-white/90",
-            "transition-colors duration-fast ease-out hover:bg-white/10",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:-right-2"
+            "fixed right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))]",
+            "min-h-11 rounded-md bg-black/50 px-3 text-sm text-white",
+            "transition-colors duration-fast ease-out hover:bg-black/70",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           )}
         >
           Close

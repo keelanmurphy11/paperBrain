@@ -1,6 +1,12 @@
 import type { Config } from "tailwindcss";
 
+/** Written this way so that opacity, as in `bg-accent/30`, works on our colours. */
+const color = (name: string) =>
+  `color-mix(in srgb, var(--color-${name}) calc(<alpha-value> * 100%), transparent)`;
+
 const config: Config = {
+  // Without this, a row stays in its hover colour after a tap on a phone
+  future: { hoverOnlyWhenSupported: true },
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -9,27 +15,27 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "var(--color-background)",
-        surface: "var(--color-surface)",
-        foreground: "var(--color-foreground)",
+        background: color("background"),
+        surface: color("surface"),
+        foreground: color("foreground"),
         muted: {
-          DEFAULT: "var(--color-muted)",
-          subtle: "var(--color-muted-subtle)",
+          DEFAULT: color("muted"),
+          subtle: color("muted-subtle"),
         },
         border: {
-          DEFAULT: "var(--color-border)",
-          subtle: "var(--color-border-subtle)",
+          DEFAULT: color("border"),
+          subtle: color("border-subtle"),
         },
         accent: {
-          DEFAULT: "var(--color-accent)",
-          hover: "var(--color-accent-hover)",
-          subtle: "var(--color-accent-subtle)",
+          DEFAULT: color("accent"),
+          hover: color("accent-hover"),
+          subtle: color("accent-subtle"),
         },
-        hover: "var(--color-hover)",
-        active: "var(--color-active)",
+        hover: color("hover"),
+        active: color("active"),
         danger: {
-          DEFAULT: "var(--color-danger)",
-          subtle: "var(--color-danger-subtle)",
+          DEFAULT: color("danger"),
+          subtle: color("danger-subtle"),
         },
       },
       fontFamily: {

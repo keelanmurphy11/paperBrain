@@ -13,7 +13,7 @@ export function AllNotesView() {
   const { data: notes = [], isLoading, isError, error } = useNotes();
   const { data: folders = [] } = useFolders();
   const createNote = useCreateNote();
-  const { openNote, openFolder } = useAppNav();
+  const { openNote, openFolder, goBack } = useAppNav();
   const selectedTagId = useUiStore((s) => s.selectedTagId);
   const mobileHomePane = useUiStore((s) => s.mobileHomePane);
   const setMobileHomePane = useUiStore((s) => s.setMobileHomePane);
@@ -62,7 +62,11 @@ export function AllNotesView() {
       creating={createNote.isPending}
       onBack={
         mobileHomePane === "all-notes"
-          ? () => setMobileHomePane("folders")
+          ? () => {
+              // Not on this page's own history after a reload
+              if (useUiStore.getState().inAppHistoryDepth > 0) goBack();
+              else setMobileHomePane("folders");
+            }
           : undefined
       }
       backLabel="Folders"
