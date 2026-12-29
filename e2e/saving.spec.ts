@@ -161,6 +161,8 @@ test("deleting a note with unsaved edits doesn't bring it back", async ({ browse
   await page.waitForURL((url) => !url.pathname.startsWith("/note/"));
   await page.waitForTimeout(2000);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true }).first()).toBeVisible();
+  await page.goto("/");
+  await page.getByRole("link", { name: /^All Notes/ }).filter({ visible: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "All Notes" })).toBeVisible();
   await expect(page.getByText(title)).toHaveCount(0);
 });

@@ -216,7 +216,11 @@ function NoteEditorInner({
   function handleTitleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter") {
       event.preventDefault();
-      editorRef.current?.commands.focus("start");
+      const editor = editorRef.current;
+      if (!editor) return;
+      // Not the focus command, which waits a frame and loses fast typing
+      editor.commands.setTextSelection(1);
+      editor.view.focus();
     }
   }
 
